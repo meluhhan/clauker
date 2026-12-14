@@ -1,0 +1,24 @@
+# External HTTPS load balancer. HTTPS only: plain HTTP is switched off so
+# the token is never sent in clear text.
+# If the cluster already has a shared ingress, the platform team may add a
+# host rule there instead of this file.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: claudetrack
+  annotations:
+    kubernetes.io/ingress.class: gce
+    kubernetes.io/ingress.allow-http: "false"
+    networking.gke.io/managed-certificates: claudetrack
+spec:
+  rules:
+    - host: HOSTNAME
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: claudetrack
+                port:
+                  name: otlp-http

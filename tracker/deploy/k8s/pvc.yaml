@@ -1,0 +1,13 @@
+# Disk for the daily row files. One pod writes to it (ReadWriteOnce).
+# 5 GiB: the tracker refuses writes below 256 MiB free, and a year of
+# rows for ~40 people is about 4 GB. Phase 2 moves storage to BigQuery.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: claudetrack-data
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: standard-rwo
+  resources:
+    requests:
+      storage: 5Gi

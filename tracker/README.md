@@ -105,7 +105,7 @@ Flags: `-addr` (default `127.0.0.1:4318`), `-data-dir`, `-token-file`, `-log-fil
 | Path | Role |
 |------|------|
 | `main.go` | Flags, token loading, HTTP server, clean shutdown |
-| `internal/receiver` | HTTP handler: auth, size and type checks, OTLP decoding; the strict 1 KB alert route |
+| `internal/receiver` | HTTP handler: auth, size and type checks, OTLP decoding; the strict 1 KB alert route; `GET /healthz` |
 | `internal/rows` | Flattens OTLP into privacy-safe rows; allowlists; dedupe keys |
 | `internal/store` | Append-only daily NDJSON: fsync, torn-line repair, low-disk guard |
 | `internal/pipeline` | receiver → rows → store wiring; keeps fixtures (optional) |
@@ -115,3 +115,5 @@ Flags: `-addr` (default `127.0.0.1:4318`), `-data-dir`, `-token-file`, `-log-fil
 | `sql/` | DuckDB load (dedupe, delta conversion), insights, report |
 | `deploy/macos/` | LaunchAgent, headers helper, settings template, install and uninstall |
 | `deploy/hooks/` | Key-guard hook and its tests (Go tests run the real script) |
+| `Dockerfile` | Non-root distroless image; listens on `:4318`, writes to `/data` |
+| `deploy/k8s/` | GKE pilot: one pod, disk, HTTPS ingress, probes on `/healthz`. Steps in its README |

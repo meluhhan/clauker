@@ -1,0 +1,27 @@
+# Only Google's load balancer and health checkers may reach the pod; it may
+# only look up DNS and call HTTPS (the optional chat webhook).
+# Works only if the cluster enforces NetworkPolicy (Dataplane V2 or Calico):
+# ask the Cloud admin.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: claudetrack
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - from:
+        - ipBlock:
+            cidr: 35.191.0.0/16
+        - ipBlock:
+            cidr: 130.211.0.0/22
+      ports:
+        - port: 4318
+  egress:
+    - ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    - ports:
+        - port: 443

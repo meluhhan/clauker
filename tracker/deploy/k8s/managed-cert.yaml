@@ -1,0 +1,9 @@
+# Google-managed HTTPS certificate. It turns Active once DNS for HOSTNAME
+# points at the ingress IP (can take up to an hour).
+apiVersion: networking.gke.io/v1
+kind: ManagedCertificate
+metadata:
+  name: claudetrack
+spec:
+  domains:
+    - HOSTNAME

@@ -62,9 +62,13 @@ type Config struct {
 	Now func() time.Time
 }
 
-// NewHandler returns an http.Handler serving POST /v1/metrics and
-// POST /v1/logs. If sink is also an AlertSink, it serves POST
-// /v1/alerts/secret too. Other paths get 404 and other methods get 405.
+// healthPath answers liveness and readiness probes. It needs no token and
+// reveals nothing: the cluster and load balancer call it bare.
+const healthPath = "/healthz"
+
+// NewHandler returns an http.Handler serving POST /v1/metrics,
+// POST /v1/logs and GET /healthz. If sink is also an AlertSink, it serves
+// POST /v1/alerts/secret too. Other paths get 404 and other methods get 405.
 func NewHandler(sink Sink, cfg Config) http.Handler {
 	if cfg.MaxBodyBytes <= 0 {
 		cfg.MaxBodyBytes = DefaultMaxBodyBytes
@@ -78,6 +82,7 @@ func NewHandler(sink Sink, cfg Config) http.Handler {
 	auth := newBearerAuth(cfg.Token)
 
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET "+healthPath, serveHealth) // GET also matches HEAD
 	for _, s := range signals {
 		mux.Handle("POST "+s.path, &signalHandler{signal: s, sink: sink, cfg: cfg, auth: auth})
 	}
@@ -85,6 +90,13 @@ func NewHandler(sink Sink, cfg Config) http.Handler {
 		mux.Handle("POST "+secretAlertPath, &alertHandler{sink: alerts, cfg: cfg, auth: auth})
 	}
 	return mux
+}
+
+// serveHealth reports that the process is up and serving HTTP.
+func serveHealth(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = io.WriteString(w, "ok\n")
 }
 
 // signalHandler handles export requests for one signal.
