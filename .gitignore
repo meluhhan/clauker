@@ -1,0 +1,19 @@
+# Internal notes, plans and PDFs: kept local, never pushed (private/ holds them).
+private/
+plan.md
+context.md
+*.pdf
+
+# Real usage data and captured payloads hold work emails.
+data/
+fixtures/
+
+# Secrets and backups.
+.env
+*.token
+*.bak*
+
+# Builds and OS files.
+/tracker/claudetrack
+/tracker/tracker
+.DS_Store
