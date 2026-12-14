@@ -10,7 +10,10 @@
 # only that managed source ("first-wins") and ignores the local file. User
 # settings still apply underneath it.
 #
-# Usage: deploy/macos/install.sh
+# Usage: deploy/macos/install.sh [--prebuilt DIR]
+#   --prebuilt DIR  use ready binaries (DIR/claudetrack-darwin-arm64 or
+#                   -amd64) instead of building with Go; used by the Fleet
+#                   package, so the Mac needs no Go toolchain.
 set -euo pipefail
 
 readonly LABEL="com.wohlig.claudetrack"
@@ -24,6 +27,8 @@ readonly TOKEN_FILE="${CONF_DIR}/token"
 readonly HELPER="${CONF_DIR}/otel-headers.sh"
 readonly GUARD="${CONF_DIR}/secret-guard.sh"
 readonly LOG_DIR="${HOME}/Library/Logs/claudetrack"
+# Pilot aid: the personal dashboard (CSV + index.html) the tracker keeps fresh.
+readonly DASH_DIR="${HOME}/Claude Usage"
 readonly PLIST="${HOME}/Library/LaunchAgents/${LABEL}.plist"
 readonly USER_SETTINGS="${HOME}/.claude/settings.json"
 
@@ -49,19 +54,47 @@ render() {
   ! grep -q '@[A-Z_]*@' "${out}" || die "unrendered placeholder in ${out}"
 }
 
+prebuilt=""
+while (($#)); do
+  case "$1" in
+    --prebuilt) [[ $# -ge 2 ]] || die "--prebuilt needs a directory"; prebuilt="$2"; shift 2 ;;
+    *) die "unknown argument: $1 (usage: install.sh [--prebuilt DIR])" ;;
+  esac
+done
+
 [[ "$(uname -s)" == "Darwin" ]] || die "macOS only"
-for cmd in go launchctl plutil curl openssl lsof jq; do
+# Everything here belongs to the user; run as root it would create
+# root-owned files in their home and a service in the wrong session.
+[[ "$(id -u)" -ne 0 ]] || die "run as the user, not root (Fleet: use deploy/fleet/setup.sh)"
+needed=(launchctl plutil curl openssl lsof jq)
+[[ -n "${prebuilt}" ]] || needed+=(go)
+for cmd in "${needed[@]}"; do
   command -v "${cmd}" >/dev/null || die "missing command: ${cmd}"
 done
+if [[ -n "${prebuilt}" ]]; then
+  case "$(uname -m)" in
+    arm64) arch=arm64 ;;
+    x86_64) arch=amd64 ;;
+    *) die "unsupported CPU: $(uname -m)" ;;
+  esac
+  prebuilt_bin="${prebuilt}/claudetrack-darwin-${arch}"
+  [[ -f "${prebuilt_bin}" && -r "${prebuilt_bin}" ]] || die "no prebuilt binary at ${prebuilt_bin}"
+fi
 [[ "${HELPER}" != *" "* ]] || die "home directory path contains a space: ${HOME}"
 
-step "Building tracker"
+step "Installing tracker binary"
 mkdir -p "${APP_DIR}/bin" "${DATA_DIR}" "${LOG_DIR}" "$(dirname "${PLIST}")"
 chmod 700 "${APP_DIR}" "${DATA_DIR}" "${LOG_DIR}"
 tmp_bin="$(mktemp "${APP_DIR}/bin/.claudetrack.XXXXXX")"
 trap 'rm -f "${tmp_bin}"' EXIT
-(cd "${module_root}" && go build -trimpath -o "${tmp_bin}" .)
+if [[ -n "${prebuilt}" ]]; then
+  cp "${prebuilt_bin}" "${tmp_bin}"
+else
+  (cd "${module_root}" && go build -trimpath -o "${tmp_bin}" .)
+fi
 chmod 755 "${tmp_bin}"
+# A broken or wrong-CPU binary fails here, before anything is replaced.
+"${tmp_bin}" -h >/dev/null 2>&1 || die "tracker binary does not run: ${tmp_bin}"
 
 step "Token and headers helper"
 mkdir -p "${CONF_DIR}" && chmod 700 "${CONF_DIR}"
@@ -93,7 +126,7 @@ mv -f "${tmp_bin}" "${BIN}"
 step "Starting service ${LABEL}"
 render "${here}/${LABEL}.plist.tmpl" "${PLIST}" \
   "BIN=${BIN}" "ADDR=${ADDR}" "DATA_DIR=${DATA_DIR}" \
-  "TOKEN_FILE=${TOKEN_FILE}" "LOG_DIR=${LOG_DIR}"
+  "TOKEN_FILE=${TOKEN_FILE}" "LOG_DIR=${LOG_DIR}" "DASH_DIR=${DASH_DIR}"
 plutil -lint -s "${PLIST}" || die "invalid plist ${PLIST}"
 launchctl bootstrap "${domain}" "${PLIST}"
 
@@ -135,3 +168,4 @@ fi
 
 echo
 echo "Done. Restart any open Claude Code sessions; new ones report automatically."
+echo "Your usage dashboard: open \"${DASH_DIR}/index.html\" (updates every 15 minutes)."

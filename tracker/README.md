@@ -30,7 +30,7 @@ No sudo is needed. Restart open Claude Code sessions once.
 
 Why user settings and not `/Library/Application Support/ClaudeCode/managed-settings.json`: if your org has server-managed settings in the Claude admin console, Claude Code uses only one managed source ("first-wins"), so it ignores that local file. User settings still apply.
 
-Re-run `install.sh` at any time to upgrade; it's safe to repeat. To remove the tracker, run `deploy/macos/uninstall.sh`. It removes only the keys it added, and keeps the data and the token.
+`install.sh --prebuilt DIR` uses ready binaries instead of Go (the Fleet package does this). Re-run `install.sh` at any time to upgrade; it's safe to repeat. To remove the tracker, run `deploy/macos/uninstall.sh`. It removes only the keys it added, and keeps the data and the token.
 
 | What | Where |
 |------|-------|
@@ -56,6 +56,17 @@ It shows:
 - tips, a daily view, and data checks (event cost should equal metric cost).
 
 Needs `duckdb`.
+
+## Personal dashboard (pilot, temporary)
+
+While data stays on each Mac, the tracker keeps a personal view of it in `~/Claude Usage/`, rebuilt every 15 minutes:
+
+- `index.html`: open it in any browser. Totals, cost per day by model, where you work, tips, blocked keys, and a daily table. Works offline; nothing leaves the Mac.
+- `usage-daily.csv`: the same daily numbers for Excel or Numbers.
+
+Both files are readable only by you. Turned on by the `-dashboard-dir` flag; code in `internal/dashboard`.
+
+**To remove it:** delete `internal/dashboard/`, the `-dashboard-dir` flag and its two lines in `main.go`, the two `-dashboard-dir` lines in `deploy/macos/com.wohlig.claudetrack.plist.tmpl`, and the `DASH_DIR` lines in `deploy/macos/install.sh` and `uninstall.sh`. Then reinstall.
 
 ## Key guard
 
@@ -116,4 +127,6 @@ Flags: `-addr` (default `127.0.0.1:4318`), `-data-dir`, `-token-file`, `-log-fil
 | `deploy/macos/` | LaunchAgent, headers helper, settings template, install and uninstall |
 | `deploy/hooks/` | Key-guard hook and its tests (Go tests run the real script) |
 | `Dockerfile` | Non-root distroless image; listens on `:4318`, writes to `/data` |
+| `internal/dashboard` | Pilot aid: personal CSV + offline HTML dashboard (removable) |
+| `deploy/fleet/` | Fleet rollout: package builder and setup, status and remove scripts. Steps in its README |
 | `deploy/k8s/` | GKE pilot: one pod, disk, HTTPS ingress, probes on `/healthz`. Steps in its README |

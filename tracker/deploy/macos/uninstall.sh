@@ -15,6 +15,7 @@ readonly SYSTEM_SETTINGS="/Library/Application Support/ClaudeCode/managed-settin
 launchctl bootout "gui/$(id -u)/${LABEL}" 2>/dev/null || true
 rm -f "${PLIST}" "${APP_DIR}/bin/claudetrack"
 echo "Service stopped and removed. Data kept in: ${APP_DIR}/data"
+echo "The dashboard folder ~/Claude Usage is kept; delete it if you no longer want it."
 
 # Stop Claude Code reporting: drop only the keys and the hook install.sh
 # added; the user's own hooks stay.

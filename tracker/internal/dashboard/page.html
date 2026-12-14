@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>Your Claude Code usage</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface-1: #ffffff;
+  --text-primary: #191919; --text-secondary: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-other: #9c9c9c;
+  --hover: rgba(11,11,11,0.05);
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface-1: #191919;
+    --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-other: #666666;
+    --hover: rgba(255,255,255,0.06);
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root {
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--page); color: var(--text-primary);
+  min-height: 100vh; padding: 28px 20px 48px;
+}
+main { max-width: 1040px; margin: 0 auto; }
+header { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; justify-content: space-between; margin-bottom: 20px; }
+h1 { font-size: 22px; margin: 0 0 4px; font-weight: 650; }
+h2 { font-size: 15px; margin: 0 0 12px; font-weight: 600; }
+.sub { color: var(--text-secondary); font-size: 13px; }
+.range { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface-1); }
+.range button {
+  font: inherit; font-size: 13px; padding: 6px 14px; border: 0; background: none;
+  color: var(--text-secondary); cursor: pointer;
+}
+.range button[aria-pressed="true"] { color: var(--text-primary); font-weight: 650; background: var(--hover); }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+.tile .label { color: var(--text-secondary); font-size: 12.5px; }
+.tile .value { font-size: 24px; font-weight: 650; margin-top: 2px; }
+.tile .note { color: var(--text-secondary); font-size: 12px; margin-top: 2px; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 8px; }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; height: 260px; overflow: visible; }
+.chart text { fill: var(--text-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
+.tip {
+  position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border);
+  border-radius: 8px; padding: 8px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12);
+  min-width: 150px; display: none; z-index: 2;
+}
+.tip b { display: block; margin-bottom: 4px; }
+.tip .row { display: flex; justify-content: space-between; gap: 12px; }
+.tip .row span:first-child::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; background: var(--c); }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.bars .bar { display: grid; grid-template-columns: 120px 1fr 48px; gap: 10px; align-items: center; margin: 8px 0; font-size: 13px; }
+.bars .track { height: 10px; background: var(--hover); border-radius: 4px; overflow: hidden; }
+.bars .fill { height: 100%; background: var(--series-1); border-radius: 0 4px 4px 0; }
+.bars .n { text-align: right; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+ul.tips { margin: 0; padding-left: 18px; }
+ul.tips li { margin: 6px 0; }
+.empty { color: var(--text-secondary); }
+details summary { cursor: pointer; font-weight: 600; }
+table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--text-secondary); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+footer { color: var(--text-secondary); font-size: 12px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<main>
+  <header>
+    <div>
+      <h1>Your Claude Code usage</h1>
+      <div class="sub"><span id="person"></span> · updated <span id="updated"></span> · stays on this Mac</div>
+    </div>
+    <div class="range" role="group" aria-label="Time range">
+      <button type="button" data-days="7">7 days</button>
+      <button type="button" data-days="30" aria-pressed="true">30 days</button>
+      <button type="button" data-days="90">90 days</button>
+    </div>
+  </header>
+
+  <section class="tiles" id="tiles" aria-label="Totals"></section>
+
+  <section class="card">
+    <h2>Cost per day, by model</h2>
+    <div class="legend" id="legend"></div>
+    <div class="chart" id="chart"><svg id="svg" role="img" aria-label="Daily cost by model"></svg><div class="tip" id="tip"></div></div>
+  </section>
+
+  <div class="grid2">
+    <section class="card">
+      <h2>Where you work</h2>
+      <div class="bars" id="surfaces"></div>
+      <div class="sub">Sessions in the last 30 days.</div>
+    </section>
+    <section class="card">
+      <h2>Tips</h2>
+      <ul class="tips" id="tips"></ul>
+    </section>
+  </div>
+
+  <section class="card" id="keys-card">
+    <h2>Prompts blocked by the key guard</h2>
+    <div id="keys"></div>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary>Daily table</summary>
+      <div class="tablewrap"><table id="table"></table></div>
+    </details>
+  </section>
+
+  <footer>
+    Cost is what this usage would cost at API list prices. Your seat is a flat monthly price, so this is a measure of usage, not a bill.
+    Only counts are collected; never your prompts or code. The page refreshes its numbers every 15 minutes; reload to see them.
+  </footer>
+</main>
+</div>
+<script>
+const DATA = {{.}};
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const SERIES = [
+    { key: "opus", name: "Opus", c: "var(--series-1)" },
+    { key: "sonnet", name: "Sonnet", c: "var(--series-2)" },
+    { key: "haiku", name: "Haiku", c: "var(--series-3)" },
+    { key: "other", name: "Other", c: "var(--series-other)" },
+  ];
+  const money = (v) => "$" + (v >= 100 ? v.toFixed(0) : v.toFixed(2));
+  const num = (v) => Math.round(v).toLocaleString();
+  const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+  const fmtDay = (iso) => new Date(iso + "T00:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short" });
+
+  $("person").textContent = DATA.person;
+  $("updated").textContent = DATA.generated_at;
+
+  function sum(days) {
+    const t = {};
+    for (const d of days) for (const k in d) if (typeof d[k] === "number") t[k] = (t[k] || 0) + d[k];
+    return t;
+  }
+
+  function tiles(days) {
+    const t = sum(days);
+    const dec = (t.edits_accepted || 0) + (t.edits_rejected || 0);
+    const acc = dec ? Math.round(100 * t.edits_accepted / dec) + "%" : "n/a";
+    const hours = (m) => (m / 60).toFixed(1) + " h";
+    const items = [
+      ["Usage value", money(t.cost || 0), "at API list prices"],
+      ["Requests", num(t.requests || 0), num(t.sessions || 0) + " sessions"],
+      ["Claude working", hours(t.claude_minutes || 0), t.you_minutes ? hours(t.you_minutes) + " of your active time" : "your own time is not reported from the IDE"],
+      ["Commits · PRs", num(t.commits || 0) + " · " + num(t.prs || 0), "made with Claude Code"],
+      ["Lines changed", "+" + num(t.lines_added || 0), "−" + num(t.lines_removed || 0) + " removed"],
+      ["Edits accepted", acc, dec ? num(dec) + " suggested" : "no edit decisions yet"],
+      ["Keys blocked", num(t.keys_blocked || 0), "prompts stopped by the guard"],
+    ];
+    $("tiles").innerHTML = items.map(([l, v, n]) =>
+      `<div class="tile"><div class="label">${esc(l)}</div><div class="value">${esc(v)}</div><div class="note">${esc(n)}</div></div>`).join("");
+  }
+
+  $("legend").innerHTML = SERIES.map((s) => `<span style="--c:${s.c}">${s.name}</span>`).join("");
+
+  function niceMax(v) {
+    if (v <= 0) return 1;
+    const p = Math.pow(10, Math.floor(Math.log10(v)));
+    for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p;
+    return 10 * p;
+  }
+
+  function chart(days) {
+    const svg = $("svg");
+    const W = svg.clientWidth || 900, H = 260, L = 44, R = 8, T = 8, B = 24;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    const max = niceMax(Math.max(0, ...days.map((d) => d.cost)));
+    const y = (v) => T + (H - T - B) * (1 - v / max);
+    const slot = (W - L - R) / days.length;
+    const bw = Math.max(2, Math.min(28, slot * 0.7));
+    let out = "";
+    for (let i = 0; i <= 4; i++) {
+      const v = max * i / 4, yy = y(v);
+      out += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="var(--${i ? "grid" : "axis"})" stroke-width="1"/>`;
+      out += `<text x="${L - 6}" y="${yy + 4}" text-anchor="end">${money(v)}</text>`;
+    }
+    const every = Math.ceil(days.length / 8);
+    days.forEach((d, i) => {
+      const x = L + slot * i + (slot - bw) / 2;
+      if (i % every === 0 || i === days.length - 1) {
+        out += `<text x="${x + bw / 2}" y="${H - 6}" text-anchor="middle">${fmtDay(d.date)}</text>`;
+      }
+      let base = y(0);
+      const segs = SERIES.filter((s) => d[s.key] > 0);
+      segs.forEach((s, j) => {
+        const h = Math.max(1, y(0) - y(d[s.key]));
+        const top = j === segs.length - 1;
+        const gap = j > 0 ? 2 : 0;
+        const yTop = base - h;
+        const hh = Math.max(1, h - gap);
+        if (top && hh > 4) {
+          const r = 4;
+          out += `<path fill="${s.c}" d="M${x},${base - gap} V${yTop + r} Q${x},${yTop} ${x + r},${yTop} H${x + bw - r} Q${x + bw},${yTop} ${x + bw},${yTop + r} V${base - gap} Z"/>`;
+        } else {
+          out += `<rect x="${x}" y="${yTop}" width="${bw}" height="${hh}" fill="${s.c}"/>`;
+        }
+        base = yTop;
+      });
+      out += `<rect class="hit" data-i="${i}" x="${L + slot * i}" y="${T}" width="${slot}" height="${H - T - B}" fill="transparent"/>`;
+    });
+    svg.innerHTML = out;
+
+    const tip = $("tip"), box = $("chart");
+    svg.querySelectorAll(".hit").forEach((el) => {
+      el.addEventListener("mouseenter", () => { el.setAttribute("fill", "var(--hover)"); });
+      el.addEventListener("mouseleave", () => { el.setAttribute("fill", "transparent"); tip.style.display = "none"; });
+      el.addEventListener("mousemove", (ev) => {
+        const d = days[+el.dataset.i];
+        const rows = SERIES.filter((s) => d[s.key] > 0)
+          .map((s) => `<div class="row" style="--c:${s.c}"><span>${s.name}</span><span>${money(d[s.key])}</span></div>`).join("");
+        tip.innerHTML = `<b>${fmtDay(d.date)} · ${money(d.cost)}</b>${rows || '<div class="empty">No usage</div>'}` +
+          `<div class="row"><span style="visibility:hidden"></span><span class="sub">${num(d.requests)} requests</span></div>`;
+        const r = box.getBoundingClientRect();
+        let left = ev.clientX - r.left + 14;
+        if (left + 170 > r.width) left = ev.clientX - r.left - 184;
+        tip.style.left = left + "px";
+        tip.style.top = Math.max(0, ev.clientY - r.top - 20) + "px";
+        tip.style.display = "block";
+      });
+    });
+  }
+
+  function bars(id, items) {
+    const el = $(id);
+    if (!items || !items.length) { el.innerHTML = '<div class="empty">Nothing yet.</div>'; return; }
+    const max = Math.max(...items.map((x) => x.n));
+    el.innerHTML = items.map((x) =>
+      `<div class="bar"><span>${esc(x.label)}</span><div class="track"><div class="fill" style="width:${(100 * x.n / max).toFixed(1)}%"></div></div><span class="n">${num(x.n)}</span></div>`).join("");
+  }
+
+  bars("surfaces", DATA.surfaces);
+  $("tips").innerHTML = (DATA.tips && DATA.tips.length)
+    ? DATA.tips.map((t) => `<li>${esc(t)}</li>`).join("")
+    : '<li class="empty">Nothing to suggest right now. Nice work.</li>';
+  if (DATA.key_kinds && DATA.key_kinds.length) {
+    $("keys").innerHTML = '<div class="bars" id="keybars"></div><div class="sub">Last 30 days. If a key was real, rotate it.</div>';
+    bars("keybars", DATA.key_kinds);
+  } else {
+    $("keys").innerHTML = '<div class="empty">None in the last 30 days.</div>';
+  }
+
+  function table(days) {
+    const cols = [["date", "Day"], ["cost", "Usage $"], ["requests", "Requests"], ["sessions", "Sessions"],
+      ["commits", "Commits"], ["prs", "PRs"], ["lines_added", "+Lines"], ["lines_removed", "−Lines"],
+      ["edits_accepted", "Edits ok"], ["edits_rejected", "Edits no"], ["keys_blocked", "Keys blocked"]];
+    const rows = days.filter((d) => d.requests || d.sessions || d.commits || d.keys_blocked).slice().reverse();
+    $("table").innerHTML = `<thead><tr>${cols.map((c) => `<th>${c[1]}</th>`).join("")}</tr></thead><tbody>` +
+      (rows.length ? rows.map((d) => `<tr>${cols.map(([k]) =>
+        `<td>${k === "date" ? esc(d.date) : k === "cost" ? money(d.cost) : num(d[k])}</td>`).join("")}</tr>`).join("")
+        : `<tr><td colspan="${cols.length}" class="empty">No usage in this range.</td></tr>`) + "</tbody>";
+  }
+
+  let range = 30;
+  function render() {
+    const days = DATA.days.slice(-range);
+    tiles(days);
+    chart(days);
+    table(days);
+  }
+  document.querySelectorAll(".range button").forEach((b) => b.addEventListener("click", () => {
+    range = +b.dataset.days;
+    document.querySelectorAll(".range button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    render();
+  }));
+  window.addEventListener("resize", () => chart(DATA.days.slice(-range)));
+  render();
+})();
+</script>
+</body>
+</html>

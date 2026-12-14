@@ -17,3 +17,4 @@ fixtures/
 /tracker/claudetrack
 /tracker/tracker
 .DS_Store
+/tracker/dist/

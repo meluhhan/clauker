@@ -27,6 +27,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/meluhhan/clauker/tracker/internal/dashboard"
 	"github.com/meluhhan/clauker/tracker/internal/fixture"
 	"github.com/meluhhan/clauker/tracker/internal/logfile"
 	"github.com/meluhhan/clauker/tracker/internal/notify"
@@ -39,6 +40,8 @@ const (
 	tokenEnv        = "CLAUDETRACK_TOKEN"
 	webhookEnv      = "CLAUDETRACK_ALERT_WEBHOOK"
 	shutdownTimeout = 10 * time.Second
+	// dashboardEvery is how often the optional dashboard is rebuilt.
+	dashboardEvery = 15 * time.Minute
 )
 
 func main() {
@@ -54,6 +57,8 @@ type config struct {
 	captureDir   string
 	maxBodyBytes int64
 	minFreeMB    uint64
+	// dashboardDir, when set, gets a personal CSV and HTML dashboard.
+	dashboardDir string
 	verbose      bool
 	tokenFile    string
 	logFile      string
@@ -73,6 +78,7 @@ func parseConfig(args []string, getenv func(string) string) (config, error) {
 	flags.BoolVar(&cfg.verbose, "v", false, "log every flattened batch")
 	flags.StringVar(&cfg.logFile, "log-file", "", "write logs here instead of stderr, rotated by size")
 	flags.Int64Var(&cfg.logMaxMB, "log-max-mb", 10, "rotate -log-file at this size in MiB (one old file is kept)")
+	flags.StringVar(&cfg.dashboardDir, "dashboard-dir", "", "if set, write a personal usage CSV and index.html here every 15 minutes (pilot aid)")
 	flags.StringVar(&cfg.tokenFile, "token-file", "", "file holding the bearer token (mode 0600); used when $"+tokenEnv+" is unset")
 	if err := flags.Parse(args); err != nil {
 		return config{}, err
@@ -203,7 +209,10 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- srv.ListenAndServe() }()
 	logger.Info("listening", "addr", cfg.addr, "data_dir", cfg.dataDir, "capture_dir", cfg.captureDir,
-		"alert_webhook", cfg.webhook != "")
+		"alert_webhook", cfg.webhook != "", "dashboard_dir", cfg.dashboardDir)
+	if cfg.dashboardDir != "" {
+		go dashboard.Run(ctx, logger, cfg.dataDir, cfg.dashboardDir, dashboardEvery)
+	}
 
 	select {
 	case err := <-serveErr:

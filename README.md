@@ -86,6 +86,7 @@ Note: if your organization pushes **server-managed settings** from the Claude ad
 | `tracker/sql/` | DuckDB load, insights and report |
 | `tracker/deploy/macos/` | LaunchAgent, headers helper, install and uninstall |
 | `tracker/Dockerfile` | Small non-root image for GKE (distroless) |
+| `tracker/deploy/fleet/` | Fleet rollout to chosen Macs (package + scripts) |
 | `tracker/deploy/k8s/` | GKE pilot manifests and the deploy steps |
 
 More detail: [tracker/README.md](tracker/README.md).
