@@ -38,6 +38,13 @@ type Day struct {
 	RateLimited   int64   `json:"rate_limited"`
 	ToolDenials   int64   `json:"tool_denials"`
 	KeysBlocked   int64   `json:"keys_blocked"`
+	// The person's own git work (all their commits, not only Claude's).
+	MyCommits       int64 `json:"my_commits"`
+	MyClaudeCommits int64 `json:"my_claude_commits"`
+	MyLinesAdded    int64 `json:"my_lines_added"`
+	MyLinesRemoved  int64 `json:"my_lines_removed"`
+	MyPRsOpened     int64 `json:"my_prs_opened"`
+	MyPRsMerged     int64 `json:"my_prs_merged"`
 }
 
 // Summary is everything the CSV and the page show.
@@ -51,8 +58,18 @@ type Summary struct {
 	KeyKinds    []Count          `json:"key_kinds"` // blocked prompts by key type, last 30 days
 	Tips        []string         `json:"tips"`
 	Skipped     int              `json:"skipped_lines"`
+	Work        *WorkInfo        `json:"work"` // nil when not collected
 	byDate      map[string]*Day  // working index into Days
 	sessions    map[string]*sess // last 30 days
+}
+
+// WorkInfo says where the own-work numbers came from and what is missing.
+type WorkInfo struct {
+	Repos    int    `json:"repos"`
+	GitNote  string `json:"git_note,omitempty"`
+	Bulk     int    `json:"bulk_commits"`
+	PRNote   string `json:"pr_note,omitempty"`
+	PRsKnown bool   `json:"prs_known"`
 }
 
 // Count is a labelled number.
@@ -75,7 +92,7 @@ const (
 	lightMaxRequests = 3
 )
 
-func summarize(in input, now time.Time) Summary {
+func summarize(in input, now time.Time, work *Work) Summary {
 	today := dayOf(now)
 	s := Summary{
 		GeneratedAt: now.In(ist).Format("2006-01-02 15:04 IST"),
@@ -166,6 +183,18 @@ func summarize(in input, now time.Time) Summary {
 	s.KeyKinds = sortedCounts(kinds)
 
 	s.Person = topKey(people)
+	if work != nil {
+		s.Work = &WorkInfo{Repos: work.Repos, GitNote: work.GitNote, Bulk: work.BulkCommits, PRNote: work.PRNote, PRsKnown: work.PRsKnown}
+		for date, w := range work.Commits {
+			d := s.byDate[date]
+			if d == nil {
+				continue
+			}
+			d.MyCommits, d.MyClaudeCommits = w.Commits, w.ClaudeCommits
+			d.MyLinesAdded, d.MyLinesRemoved = w.LinesAdded, w.LinesRemoved
+			d.MyPRsOpened, d.MyPRsMerged = w.PRsOpened, w.PRsMerged
+		}
+	}
 	s.Last7 = total(s.Days[len(s.Days)-7:])
 	s.Last30 = total(s.Days[len(s.Days)-30:])
 
@@ -308,6 +337,12 @@ func total(days []Day) Day {
 		t.RateLimited += d.RateLimited
 		t.ToolDenials += d.ToolDenials
 		t.KeysBlocked += d.KeysBlocked
+		t.MyCommits += d.MyCommits
+		t.MyClaudeCommits += d.MyClaudeCommits
+		t.MyLinesAdded += d.MyLinesAdded
+		t.MyLinesRemoved += d.MyLinesRemoved
+		t.MyPRsOpened += d.MyPRsOpened
+		t.MyPRsMerged += d.MyPRsMerged
 	}
 	for _, p := range []*float64{&t.CostUSD, &t.OpusUSD, &t.SonnetUSD, &t.HaikuUSD, &t.OtherUSD} {
 		*p = round4(*p)

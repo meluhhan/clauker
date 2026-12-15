@@ -113,6 +113,11 @@ footer { color: var(--text-secondary); font-size: 12px; margin-top: 8px; }
     </section>
   </div>
 
+  <section class="card">
+    <h2>About your commits and PRs</h2>
+    <div class="sub" id="worknote"></div>
+  </section>
+
   <section class="card" id="keys-card">
     <h2>Prompts blocked by the key guard</h2>
     <div id="keys"></div>
@@ -156,6 +161,7 @@ const DATA = {{.}};
     return t;
   }
 
+  const W = DATA.work;
   function tiles(days) {
     const t = sum(days);
     const dec = (t.edits_accepted || 0) + (t.edits_rejected || 0);
@@ -165,7 +171,11 @@ const DATA = {{.}};
       ["Usage value", money(t.cost || 0), "at API list prices"],
       ["Requests", num(t.requests || 0), num(t.sessions || 0) + " sessions"],
       ["Claude working", hours(t.claude_minutes || 0), t.you_minutes ? hours(t.you_minutes) + " of your active time" : "your own time is not reported from the IDE"],
-      ["Commits · PRs", num(t.commits || 0) + " · " + num(t.prs || 0), "made with Claude Code"],
+      ["Your commits", W ? num(t.my_commits || 0) : "n/a",
+        W ? (num(t.my_claude_commits || 0) + " with Claude as co-author · +" + num(t.my_lines_added || 0) + " −" + num(t.my_lines_removed || 0)) : "not counted"],
+      ["Your PRs", W && W.prs_known ? num(t.my_prs_opened || 0) + " · " + num(t.my_prs_merged || 0) : "n/a",
+        W && W.prs_known ? "opened · merged" : "connect GitHub: see note below"],
+      ["Claude's commits · PRs", num(t.commits || 0) + " · " + num(t.prs || 0), "ones Claude ran itself"],
       ["Lines changed", "+" + num(t.lines_added || 0), "−" + num(t.lines_removed || 0) + " removed"],
       ["Edits accepted", acc, dec ? num(dec) + " suggested" : "no edit decisions yet"],
       ["Keys blocked", num(t.keys_blocked || 0), "prompts stopped by the guard"],
@@ -262,11 +272,25 @@ const DATA = {{.}};
     $("keys").innerHTML = '<div class="empty">None in the last 30 days.</div>';
   }
 
+  (function () {
+    const parts = [];
+    if (!W) {
+      parts.push("Your own commits and PRs are not counted on this Mac.");
+    } else {
+      parts.push(`Counted from ${W.repos} git repo(s) on this Mac (your commits by your email, all branches, merges left out) and your own GitHub login for PRs. Only dates and counts are read: no messages, code or repo names, and none of it leaves this Mac. Updated hourly.`);
+      if (W.git_note) parts.push("Commits: " + W.git_note + ".");
+      if (W.bulk_commits) parts.push(`${W.bulk_commits} very large commit(s) (over 5,000 lines: imports, data or generated files) are counted as commits but left out of line totals.`);
+      if (W.pr_note) parts.push("PRs: " + W.pr_note + ".");
+    }
+    $("worknote").textContent = parts.join(" ");
+  })();
+
   function table(days) {
     const cols = [["date", "Day"], ["cost", "Usage $"], ["requests", "Requests"], ["sessions", "Sessions"],
-      ["commits", "Commits"], ["prs", "PRs"], ["lines_added", "+Lines"], ["lines_removed", "−Lines"],
+      ["my_commits", "Your commits"], ["my_prs_opened", "Your PRs"], ["commits", "Claude commits"], ["prs", "Claude PRs"],
+      ["lines_added", "+Lines (Claude)"], ["lines_removed", "−Lines (Claude)"],
       ["edits_accepted", "Edits ok"], ["edits_rejected", "Edits no"], ["keys_blocked", "Keys blocked"]];
-    const rows = days.filter((d) => d.requests || d.sessions || d.commits || d.keys_blocked).slice().reverse();
+    const rows = days.filter((d) => d.requests || d.sessions || d.commits || d.keys_blocked || d.my_commits || d.my_prs_opened).slice().reverse();
     $("table").innerHTML = `<thead><tr>${cols.map((c) => `<th>${c[1]}</th>`).join("")}</tr></thead><tbody>` +
       (rows.length ? rows.map((d) => `<tr>${cols.map(([k]) =>
         `<td>${k === "date" ? esc(d.date) : k === "cost" ? money(d.cost) : num(d[k])}</td>`).join("")}</tr>`).join("")

@@ -1,0 +1,50 @@
+#!/bin/bash
+# Fleet script: installs the Claude Code usage tracker @VERSION@ for the
+# person logged in on this Mac. For Fleet Free, where custom packages are
+# not available. Fleet runs it as root. It:
+#   1. downloads the release from GitHub,
+#   2. refuses it unless its SHA-256 matches the one below,
+#   3. unpacks it to PAYLOAD (root-owned, like the package would),
+#   4. runs setup.sh, which installs as the logged-in user.
+# Safe to re-run: it upgrades in place and keeps the data and the token.
+# Made by deploy/fleet/build-release.sh; do not edit by hand.
+set -euo pipefail
+
+readonly VERSION="@VERSION@"
+readonly URL="@URL@"
+readonly SHA256="@SHA256@"
+readonly PAYLOAD="/Library/Application Support/claudetrack-installer"
+
+die() { echo "fleet-install: $*" >&2; exit 1; }
+
+[[ "$(id -u)" -eq 0 ]] || die "run by Fleet as root"
+user="$(stat -f %Su /dev/console)"
+case "${user}" in
+  ''|root|loginwindow|_mbsetupuser) die "no one is logged in; run again when the user is at their Mac" ;;
+esac
+
+work="$(mktemp -d /tmp/claudetrack-install.XXXXXX)"
+trap 'rm -rf "${work}"' EXIT
+
+echo "fleet-install: downloading ${VERSION}"
+curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --max-time 300 -o "${work}/payload.tar.gz" "${URL}" \
+  || die "download failed: ${URL} (is the Mac online, and the release published?)"
+
+got="$(shasum -a 256 "${work}/payload.tar.gz" | cut -d' ' -f1)"
+[[ "${got}" == "${SHA256}" ]] || die "checksum mismatch (got ${got}); nothing was changed"
+
+mkdir "${work}/new"
+tar -xzf "${work}/payload.tar.gz" -C "${work}/new" --no-same-owner
+[[ "$(cat "${work}/new/VERSION" 2>/dev/null)" == "${VERSION}" ]] || die "release does not contain version ${VERSION}"
+[[ -x "${work}/new/setup.sh" && -x "${work}/new/deploy/macos/install.sh" ]] || die "release is incomplete"
+chown -R root:wheel "${work}/new"
+
+# Swap in the new payload; the old one is removed only once the new is ready.
+mkdir -p "$(dirname "${PAYLOAD}")"
+rm -rf "${PAYLOAD}.old"
+[[ -e "${PAYLOAD}" ]] && mv "${PAYLOAD}" "${PAYLOAD}.old"
+mv "${work}/new" "${PAYLOAD}"
+chmod 755 "${PAYLOAD}"
+rm -rf "${PAYLOAD}.old"
+
+exec /bin/bash "${PAYLOAD}/setup.sh"

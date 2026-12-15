@@ -30,7 +30,7 @@ No sudo is needed. Restart open Claude Code sessions once.
 
 Why user settings and not `/Library/Application Support/ClaudeCode/managed-settings.json`: if your org has server-managed settings in the Claude admin console, Claude Code uses only one managed source ("first-wins"), so it ignores that local file. User settings still apply.
 
-`install.sh --prebuilt DIR` uses ready binaries instead of Go (the Fleet package does this). Re-run `install.sh` at any time to upgrade; it's safe to repeat. To remove the tracker, run `deploy/macos/uninstall.sh`. It removes only the keys it added, and keeps the data and the token.
+`install.sh --prebuilt DIR` uses ready binaries instead of Go (the Fleet install does this). Re-run `install.sh` at any time to upgrade; it's safe to repeat. To remove the tracker, run `deploy/macos/uninstall.sh`. It removes only the keys it added, and keeps the data and the token.
 
 | What | Where |
 |------|-------|
@@ -63,6 +63,15 @@ While data stays on each Mac, the tracker keeps a personal view of it in `~/Clau
 
 - `index.html`: open it in any browser. Totals, cost per day by model, where you work, tips, blocked keys, and a daily table. Works offline; nothing leaves the Mac.
 - `usage-daily.csv`: the same daily numbers for Excel or Numbers.
+
+**Your own commits and PRs** also appear, refreshed hourly, whether or not Claude helped:
+
+- **Commits:** read with `git log` from the folders you opened in Claude Code, plus your home folder 3 levels deep. Desktop, Documents and Downloads are skipped unless opened in Claude Code.
+- **Whose commits:** matched by your email, across all branches, with merges left out and clones counted once.
+- **Bulk commits:** a commit over 5,000 lines still counts, but its lines don't.
+- **PRs:** from `gh search prs --author=@me`, so you need the [GitHub CLI](https://cli.github.com) and `gh auth login`. Without it, the page says so.
+- **What is read:** only dates, counts, line stats and the Co-authored-by trailer, which marks Claude-assisted commits. No commit messages, code or repo names.
+- **Where it goes:** none of it reaches the tracker rows or any server.
 
 Both files are readable only by you. Turned on by the `-dashboard-dir` flag; code in `internal/dashboard`.
 
@@ -128,5 +137,5 @@ Flags: `-addr` (default `127.0.0.1:4318`), `-data-dir`, `-token-file`, `-log-fil
 | `deploy/hooks/` | Key-guard hook and its tests (Go tests run the real script) |
 | `Dockerfile` | Non-root distroless image; listens on `:4318`, writes to `/data` |
 | `internal/dashboard` | Pilot aid: personal CSV + offline HTML dashboard (removable) |
-| `deploy/fleet/` | Fleet rollout: package builder and setup, status and remove scripts. Steps in its README |
+| `deploy/fleet/` | Fleet rollout (works on Fleet Free): release builder, fleet-install, status and remove scripts. Steps in its README |
 | `deploy/k8s/` | GKE pilot: one pod, disk, HTTPS ingress, probes on `/healthz`. Steps in its README |

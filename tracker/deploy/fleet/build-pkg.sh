@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Builds the macOS package Fleet installs: tracker binaries for Apple
-# silicon and Intel plus the install scripts. It holds no secrets; each Mac
-# makes its own token during setup.
+# Builds a macOS package of the payload, for Fleet Premium (custom
+# packages). On Fleet Free use build-release.sh instead.
 #
 # The package only drops files in PAYLOAD. Fleet's setup.sh script then
 # installs the tracker for the logged-in user.
@@ -15,7 +14,7 @@ readonly PAYLOAD="Library/Application Support/claudetrack-installer"
 
 die() { echo "build-pkg: $*" >&2; exit 1; }
 [[ "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "version must look like 1.2.3, got '${VERSION}'"
-for cmd in go pkgbuild productbuild shasum; do
+for cmd in pkgbuild productbuild shasum; do
   command -v "${cmd}" >/dev/null || die "missing command: ${cmd}"
 done
 
@@ -25,32 +24,11 @@ out_dir="$(mkdir -p "${2:-${module_root}/dist}" && cd "${2:-${module_root}/dist}
 work="$(mktemp -d)"
 trap 'rm -rf "${work}"' EXIT
 
-root="${work}/root/${PAYLOAD}"
-mkdir -p "${root}/bin" "${root}/deploy/macos" "${root}/deploy/hooks"
-
-echo "==> Building binaries ${VERSION}"
-for arch in arm64 amd64; do
-  (cd "${module_root}" && CGO_ENABLED=0 GOOS=darwin GOARCH="${arch}" \
-    go build -trimpath -ldflags="-s -w" -o "${root}/bin/claudetrack-darwin-${arch}" .)
-done
-
-echo "==> Staging scripts"
-cp "${module_root}/deploy/macos/install.sh" \
-   "${module_root}/deploy/macos/uninstall.sh" \
-   "${module_root}/deploy/macos/otel-headers.sh" \
-   "${module_root}/deploy/macos/managed-settings.json.tmpl" \
-   "${module_root}/deploy/macos/"*.plist.tmpl \
-   "${root}/deploy/macos/"
-cp "${module_root}/deploy/hooks/secret-guard.sh" "${root}/deploy/hooks/"
-printf '%s\n' "${VERSION}" > "${root}/VERSION"
-# Readable by everyone (setup runs install.sh as the user), writable by root.
+"${here}/stage-payload.sh" "${work}/root/${PAYLOAD}" "${VERSION}"
 find "${work}/root" -type d -exec chmod 755 {} +
-find "${work}/root" -type f -exec chmod 644 {} +
-chmod 755 "${root}"/bin/* "${root}"/deploy/macos/*.sh "${root}"/deploy/hooks/*.sh
+xattr -cr "${work}/root"
 
 echo "==> Packaging"
-# Drop extended attributes, or the package carries "._" metadata files.
-xattr -cr "${work}/root"
 export COPYFILE_DISABLE=1
 pkgbuild --root "${work}/root" --install-location / --ownership recommended \
   --identifier "${IDENTIFIER}" --version "${VERSION}" "${work}/component.pkg" >/dev/null

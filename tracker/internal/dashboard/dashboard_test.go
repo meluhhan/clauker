@@ -94,7 +94,7 @@ func TestSummarize(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := summarize(in, now)
+	s := summarize(in, now, nil)
 	if len(s.Days) != historyDays || s.Days[len(s.Days)-1].Date != "2026-12-14" {
 		t.Fatalf("days = %d, last %q", len(s.Days), s.Days[len(s.Days)-1].Date)
 	}
@@ -145,7 +145,7 @@ func TestSummarize(t *testing.T) {
 
 func TestBuildWritesPrivateFiles(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "Claude Usage")
-	if err := Build(fixture(t), out, now); err != nil {
+	if err := Build(fixture(t), out, now, nil); err != nil {
 		t.Fatal(err)
 	}
 	csvData, err := os.ReadFile(filepath.Join(out, csvName))
@@ -187,11 +187,30 @@ func TestPageEscapesData(t *testing.T) {
 
 func TestBuildWithNoData(t *testing.T) {
 	out := t.TempDir()
-	if err := Build(filepath.Join(t.TempDir(), "missing"), out, now); err != nil {
+	if err := Build(filepath.Join(t.TempDir(), "missing"), out, now, nil); err != nil {
 		t.Fatalf("Build on an empty data dir: %v", err)
 	}
 	csvData, _ := os.ReadFile(filepath.Join(out, csvName))
 	if got := strings.Count(string(csvData), "\n"); got != 1 {
 		t.Errorf("csv lines = %d, want only the header", got)
+	}
+}
+
+func TestDue(t *testing.T) {
+	last := now
+	tests := []struct {
+		name string
+		at   time.Time
+		want bool
+	}{
+		{"just built", last.Add(time.Minute), false},
+		{"interval passed", last.Add(15 * time.Minute), true},
+		{"woke after a long sleep", last.Add(3 * time.Hour), true},
+		{"clock moved back", last.Add(-time.Hour), true},
+	}
+	for _, tt := range tests {
+		if got := due(last, tt.at, 15*time.Minute); got != tt.want {
+			t.Errorf("%s: due = %v, want %v", tt.name, got, tt.want)
+		}
 	}
 }
