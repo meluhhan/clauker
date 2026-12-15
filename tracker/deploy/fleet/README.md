@@ -42,7 +42,7 @@ find out who that is.
    2. The user restarts Claude Code.
    3. Host → Scripts → `status.sh` → `RESULT: OK`. Run it again a few
       minutes later: the row counts go up.
-   4. Tell the user: their own dashboard is `~/Claude Usage/index.html`
+   4. Tell the user: their own dashboard opens with `open ~/"Claude Usage/index.html"`
       (double-click; updates every 15 minutes).
 
 ## Upgrade and remove
