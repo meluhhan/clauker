@@ -40,6 +40,14 @@ spec:
                   name: claudetrack-token
                   key: alert-webhook
                   optional: true
+            # Optional: Wohlig One's Postgres (Cloud SQL), where the numbers
+            # are copied every 15 minutes for its Claude usage pages.
+            - name: CLAUDETRACK_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: claudetrack-token
+                  key: database-url
+                  optional: true
           readinessProbe:
             httpGet:
               path: /healthz

@@ -59,6 +59,7 @@ type Summary struct {
 	Tips        []string         `json:"tips"`
 	Skipped     int              `json:"skipped_lines"`
 	Work        *WorkInfo        `json:"work"` // nil when not collected
+	Team        []Member         `json:"team"` // busiest first; just the owner on a laptop
 	byDate      map[string]*Day  // working index into Days
 	sessions    map[string]*sess // last 30 days
 }

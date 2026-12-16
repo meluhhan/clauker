@@ -68,7 +68,8 @@ const healthPath = "/healthz"
 
 // NewHandler returns an http.Handler serving POST /v1/metrics,
 // POST /v1/logs and GET /healthz. If sink is also an AlertSink, it serves
-// POST /v1/alerts/secret too. Other paths get 404 and other methods get 405.
+// POST /v1/alerts/secret too, and if it is a WorkSink, POST /v1/work.
+// Other paths get 404 and other methods get 405.
 func NewHandler(sink Sink, cfg Config) http.Handler {
 	if cfg.MaxBodyBytes <= 0 {
 		cfg.MaxBodyBytes = DefaultMaxBodyBytes
@@ -88,6 +89,9 @@ func NewHandler(sink Sink, cfg Config) http.Handler {
 	}
 	if alerts, ok := sink.(AlertSink); ok {
 		mux.Handle("POST "+secretAlertPath, &alertHandler{sink: alerts, cfg: cfg, auth: auth})
+	}
+	if work, ok := sink.(WorkSink); ok {
+		mux.Handle("POST "+WorkPath, &workHandler{sink: work, cfg: cfg, auth: auth})
 	}
 	return mux
 }

@@ -19,10 +19,11 @@ import (
 
 // Work is the person's own git activity: every commit and pull request they
 // authored, whether or not Claude helped. It is read from local repos and
-// the person's own `gh` login, kept only in the dashboard files, and never
-// stored with the tracker's rows or sent anywhere.
+// the person's own `gh` login. Only dates and counts: no commit messages,
+// code, repo names or paths. On a laptop it goes into the dashboard files;
+// with -push-work it is also sent to the shared tracker (see Push).
 type Work struct {
-	Commits map[string]*WorkDay // by IST date
+	Commits map[string]*WorkDay `json:"commits"` // by IST date
 	// Repos is how many local repos were scanned.
 	Repos int `json:"repos"`
 	// GitNote and PRNote explain missing numbers, e.g. "gh not installed".
@@ -38,12 +39,24 @@ type Work struct {
 
 // WorkDay is one IST day of the person's own git activity.
 type WorkDay struct {
-	Commits       int64 // non-merge commits authored
-	ClaudeCommits int64 // of those, with Claude as co-author
-	LinesAdded    int64
-	LinesRemoved  int64
-	PRsOpened     int64
-	PRsMerged     int64
+	Commits       int64 `json:"commits"`        // non-merge commits authored
+	ClaudeCommits int64 `json:"claude_commits"` // of those, with Claude as co-author
+	LinesAdded    int64 `json:"lines_added"`
+	LinesRemoved  int64 `json:"lines_removed"`
+	PRsOpened     int64 `json:"prs_opened"`
+	PRsMerged     int64 `json:"prs_merged"`
+}
+
+// CollectOwnWork reads the person's own commits and pull requests of the
+// last historyDays days, matched by person (their Claude account email) and
+// the email in their git config.
+func CollectOwnWork(ctx context.Context, person string, now time.Time) Work {
+	home, _ := os.UserHomeDir()
+	c := newCollector(home, nil)
+	c.emails = workEmails(person, c.gitEmail(ctx))
+	w := c.collectWork(ctx, dayOf(now).AddDate(0, 0, -(historyDays-1)))
+	w.At = now
+	return w
 }
 
 // Limits keep a scan quick and harmless on any laptop.

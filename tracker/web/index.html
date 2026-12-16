@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Opens from disk: nothing is fetched, so everything but inline code and data URLs is refused. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:">
+    <meta name="color-scheme" content="light dark">
+    <title>Claude usage</title>
+    <!-- Set the theme before the first paint, so a dark-mode reader never sees a flash of light. -->
+    <script>try{var t=localStorage.getItem("hr_theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <!-- The tracker writes the usage data here (internal/dashboard/write.go). Left as null, the page shows sample data in development. -->
+    <script id="claudetrack-data" type="application/json">null</script>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

@@ -180,8 +180,35 @@ func TestPageEscapesData(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Count(string(page), "</script>") != 1 {
-		t.Error("data broke out of the script element")
+	if got, want := strings.Count(string(page), "</script>"), strings.Count(string(pageTemplate()), "</script>"); got != want {
+		t.Errorf("</script> count = %d, want %d: data broke out of its script element", got, want)
+	}
+	if !strings.Contains(string(page), `\u003c/script\u003e`) {
+		t.Error("data not escaped")
+	}
+}
+
+func pageTemplate() []byte { return page }
+
+func TestTeam(t *testing.T) {
+	at := now.Add(-time.Hour)
+	ev := func(who, seat string, n int) []rows.Event {
+		var out []rows.Event
+		for i := 0; i < n; i++ {
+			e := rows.Event{Name: "api_request", Time: at, ReceivedAt: at, CostMicros: 1_000_000}
+			e.UserKey, e.SeatType = who, seat
+			e.Attributes = map[string]string{"model": "claude-opus-5-5"}
+			out = append(out, e)
+		}
+		return out
+	}
+	in := input{events: append(append(ev("a@example.com", "premium", 1), ev("b@example.com", "standard", 3)...), ev("unknown", "", 2)...)}
+	got := team(in, now)
+	if len(got) != 2 || got[0].Person != "b@example.com" || got[0].Last30.Requests != 3 || got[0].Seat != "standard" {
+		t.Fatalf("team = %+v", got)
+	}
+	if got[1].Fit != "Light use for a Premium seat" || got[1].ActiveDays != 1 || got[1].LastActive == "" {
+		t.Errorf("light premium member = %+v", got[1])
 	}
 }
 

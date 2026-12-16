@@ -48,6 +48,7 @@ func Build(dataDir, outDir string, now time.Time, work WorkSource) error {
 		w = work(summarize(in, now, nil).Person)
 	}
 	sum := summarize(in, now, w)
+	sum.Team = team(in, now)
 	if err := os.MkdirAll(outDir, 0o700); err != nil {
 		return fmt.Errorf("dashboard dir: %w", err)
 	}
@@ -76,17 +77,13 @@ const checkEvery = time.Minute
 // wall clock, until ctx is done. Failures are logged, never fatal: the
 // tracker keeps receiving data.
 func Run(ctx context.Context, logger *slog.Logger, dataDir, outDir string, every time.Duration) {
-	home, _ := os.UserHomeDir()
 	var cached *Work
 	work := func(person string) *Work {
 		now := time.Now().Round(0)
 		if cached != nil && !due(cached.At, now, workEvery) {
 			return cached
 		}
-		c := newCollector(home, nil)
-		c.emails = workEmails(person, c.gitEmail(ctx))
-		w := c.collectWork(ctx, dayOf(now).AddDate(0, 0, -(historyDays-1)))
-		w.At = now
+		w := CollectOwnWork(ctx, person, now)
 		cached = &w
 		logger.Debug("own git work read", "repos", w.Repos, "git_note", w.GitNote, "pr_note", w.PRNote)
 		return cached

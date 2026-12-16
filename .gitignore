@@ -18,3 +18,8 @@ fixtures/
 /tracker/tracker
 .DS_Store
 /tracker/dist/
+
+# Wohlig One (private company repo) checkouts: never part of this public repo.
+/hr-automation/
+/hr-claude-usage/
+/docs/

@@ -6,3 +6,4 @@ tracker
 deploy/
 *.md
 .git
+web/node_modules

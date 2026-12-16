@@ -46,7 +46,7 @@ Placeholders to replace: `PROJECT/REPO` in `kustomization.yaml`, and
    #   --from-literal=alert-webhook='https://chat.googleapis.com/...'
    ```
 
-3. **Apply.** On `pocketstudio` this goes through the GitOps repo and
+3. **Apply.** On our cluster this goes through the GitOps repo and
    ArgoCD, not by hand. The command shows what ArgoCD will do:
    ```bash
    kubectl apply -k deploy/k8s
@@ -91,3 +91,33 @@ kubectl -n claudetrack exec "${POD#pod/}" -c copy -- \
 - NetworkPolicy only works with Dataplane V2 or Calico.
 - Storage class `standard-rwo` exists on the cluster (GKE default).
 - Cloud Armor policy name, if any (`backendconfig.yaml`).
+
+## Copying the numbers to Cloud SQL for Wohlig One (optional)
+
+Wohlig One's Claude usage pages read two tables in its own database (shared
+Cloud SQL, schema `hrhub`). Wohlig One creates them; the tracker fills them
+every 15 minutes with each person's daily totals and seat notes (counts and
+costs only, never what anyone typed):
+
+| Table | One row per |
+|---|---|
+| `claude_usage_daily` | person and IST day with any use: requests, cost, and the day's totals as JSON |
+| `claude_usage_people` | person: seat type, seat fit, active days, last active, last-30-day notes |
+
+1. The database admin makes a login that can only write these two tables:
+   ```sql
+   CREATE ROLE claudetrack LOGIN PASSWORD '...';
+   GRANT USAGE ON SCHEMA hrhub TO claudetrack;
+   GRANT SELECT, INSERT, UPDATE ON hrhub.claude_usage_daily, hrhub.claude_usage_people TO claudetrack;
+   ```
+2. Add its address to the secret (private IP of the Cloud SQL instance; the
+   `search_path` puts the writes in Wohlig One's schema):
+   ```bash
+   kubectl -n claudetrack patch secret claudetrack-token -p \
+     '{"stringData":{"database-url":"postgres://claudetrack:PASSWORD@CLOUDSQL_PRIVATE_IP:5432/DBNAME?sslmode=require&search_path=hrhub"}}'
+   kubectl -n claudetrack rollout restart deploy/claudetrack
+   ```
+   If the cluster reaches Cloud SQL through the Cloud SQL Auth Proxy instead,
+   run it as a sidecar and use `127.0.0.1:5432` with `sslmode=disable`.
+3. Check: the log shows `cloud sql export people=N days=M` every 15 minutes.
+   A failed run is logged and the next one writes the whole 90 days again.

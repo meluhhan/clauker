@@ -73,6 +73,8 @@ While data stays on each Mac, the tracker keeps a personal view of it in `~/Clau
 - **What is read:** only dates, counts, line stats and the Co-authored-by trailer, which marks Claude-assisted commits. No commit messages, code or repo names.
 - **Where it goes:** none of it reaches the tracker rows or any server.
 
+The page is built from `web/` (React, styled like Wohlig One; see `web/README.md`) and embedded in the binary, so it needs no network. It has two views: **My usage**, and **Team**, which on a laptop shows only you.
+
 Both files are readable only by you. Turned on by the `-dashboard-dir` flag; code in `internal/dashboard`.
 
 **To remove it:** delete `internal/dashboard/`, the `-dashboard-dir` flag and its two lines in `main.go`, the two `-dashboard-dir` lines in `deploy/macos/com.wohlig.claudetrack.plist.tmpl`, and the `DASH_DIR` lines in `deploy/macos/install.sh` and `uninstall.sh`. Then reinstall.
@@ -118,7 +120,7 @@ gofmt -l . && go vet ./... && staticcheck ./... && go test -race -cover ./...
 go build -o claudetrack . && CLAUDETRACK_TOKEN=dev ./claudetrack -addr 127.0.0.1:8080 -capture-dir fixtures
 ```
 
-Flags: `-addr` (default `127.0.0.1:4318`), `-data-dir`, `-token-file`, `-log-file` and `-log-max-mb` (default 10), `-capture-dir` (keeps raw requests as fixtures), `-max-body-bytes`, `-min-free-mb`, `-v`. Environment: `CLAUDETRACK_TOKEN`, `CLAUDETRACK_ALERT_WEBHOOK`.
+Flags: `-addr` (default `127.0.0.1:4318`), `-data-dir`, `-token-file`, `-log-file` and `-log-max-mb` (default 10), `-capture-dir` (keeps raw requests as fixtures), `-max-body-bytes`, `-min-free-mb`, `-v`. Environment: `CLAUDETRACK_TOKEN`, `CLAUDETRACK_ALERT_WEBHOOK`, `CLAUDETRACK_DATABASE_URL` (Wohlig One's Postgres: every 15 minutes the daily totals are copied to `claude_usage_daily` and `claude_usage_people` for its Claude usage pages; see `deploy/k8s/README.md`).
 
 `data/` and `fixtures/` hold real work emails. They're git-ignored: never commit or share them.
 
@@ -136,6 +138,7 @@ Flags: `-addr` (default `127.0.0.1:4318`), `-data-dir`, `-token-file`, `-log-fil
 | `deploy/macos/` | LaunchAgent, headers helper, settings template, install and uninstall |
 | `deploy/hooks/` | Key-guard hook and its tests (Go tests run the real script) |
 | `Dockerfile` | Non-root distroless image; listens on `:4318`, writes to `/data` |
+| `web/` | The dashboard page (React, Wohlig One look): a portable `claudeusage` module plus a small host. Built into `internal/dashboard/web/index.html` |
 | `internal/dashboard` | Pilot aid: personal CSV + offline HTML dashboard (removable) |
 | `deploy/fleet/` | Fleet rollout (works on Fleet Free): release builder, fleet-install, status and remove scripts. Steps in its README |
 | `deploy/k8s/` | GKE pilot: one pod, disk, HTTPS ingress, probes on `/healthz`. Steps in its README |

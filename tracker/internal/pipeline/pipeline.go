@@ -24,6 +24,7 @@ const (
 	MetricsTable = "metrics"
 	EventsTable  = "events"
 	AlertsTable  = "alerts"
+	WorkTable    = "work"
 )
 
 // maxSessions bounds the session-to-person map. When full it starts over;
@@ -55,6 +56,7 @@ type Tracker struct {
 var (
 	_ receiver.Sink      = (*Tracker)(nil)
 	_ receiver.AlertSink = (*Tracker)(nil)
+	_ receiver.WorkSink  = (*Tracker)(nil)
 )
 
 // NewTracker returns a Tracker writing to s. capture may be nil.
@@ -117,6 +119,15 @@ func (t *Tracker) AcceptAlert(_ context.Context, alert receiver.SecretAlert) err
 				t.logger.Warn("alert notification failed", "err", err)
 			}
 		})
+	}
+	return nil
+}
+
+// AcceptWork stores a laptop's report of its person's own git activity.
+func (t *Tracker) AcceptWork(_ context.Context, r receiver.WorkReport) error {
+	row := rows.WorkReport{SchemaVersion: rows.SchemaVersion, ReceivedAt: r.ReceivedAt, UserKey: r.Person, Work: r.Work}
+	if err := store.Append(t.store, WorkTable, r.ReceivedAt, []rows.WorkReport{row}); err != nil {
+		return fmt.Errorf("store work: %w", err)
 	}
 	return nil
 }

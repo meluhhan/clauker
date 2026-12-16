@@ -1,5 +1,6 @@
 # Only Google's load balancer and health checkers may reach the pod; it may
-# only look up DNS and call HTTPS (the optional chat webhook).
+# only look up DNS, call HTTPS (the optional chat webhook) and reach Postgres
+# (Cloud SQL, private IP, for Wohlig One's Claude usage pages).
 # Works only if the cluster enforces NetworkPolicy (Dataplane V2 or Calico):
 # ask the Cloud admin.
 apiVersion: networking.k8s.io/v1
@@ -25,3 +26,5 @@ spec:
           protocol: TCP
     - ports:
         - port: 443
+    - ports:
+        - port: 5432

@@ -1,0 +1,10 @@
+{
+  "$comment": "The brand, in one place, with the same keys as Wohlig One's frontend/brand.config.json. Inside Wohlig One the portal's own file is used instead. Colours must be 6-digit hex.",
+  "product": { "name": "Claude usage", "short": "Usage", "company": "Wohlig" },
+  "colors": {
+    "maroon": "#800d35", "maroonDeep": "#5c0926", "orange": "#f7781d", "ivory": "#fff7e9", "beige": "#ead9c2",
+    "terracotta": "#c85f44", "olive": "#76775a", "ink": "#2e1a1f", "muted": "#6b5654", "faint": "#7a645f",
+    "line": "#e9d9c3", "surface": "#fffdf8", "field": "#fbf3e6"
+  },
+  "fonts": { "display": "Fraunces", "body": "Lato" }
+}

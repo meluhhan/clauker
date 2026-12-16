@@ -2,17 +2,21 @@ package dashboard
 
 import (
 	"bytes"
-	"embed"
+	_ "embed" // the built page
 	"encoding/csv"
+	"encoding/json"
 	"fmt"
-	"html/template"
 	"strconv"
 )
 
-//go:embed page.html
-var pageFS embed.FS
+// page is the dashboard, built from ../../web (npm run build) into one
+// self-contained file. The tracker only fills in the data.
+//
+//go:embed web/index.html
+var page []byte
 
-var page = template.Must(template.ParseFS(pageFS, "page.html"))
+// dataSlot is where the page expects the data; the build keeps it as is.
+var dataSlot = []byte(`<script id="claudetrack-data" type="application/json">null</script>`)
 
 // csvHeader names the CSV columns, in order.
 var csvHeader = []string{
@@ -55,14 +59,18 @@ func renderCSV(s Summary) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// renderHTML fills the page template. html/template JSON-encodes the
-// summary inside the script, so no value can break out of it.
+// renderHTML puts the summary into the page's data slot. encoding/json
+// escapes <, > and & as \u003c and so on, so no value can close the script.
 func renderHTML(s Summary) ([]byte, error) {
-	var buf bytes.Buffer
-	if err := page.Execute(&buf, s); err != nil {
-		return nil, fmt.Errorf("dashboard page: %w", err)
+	if bytes.Count(page, dataSlot) != 1 {
+		return nil, fmt.Errorf("dashboard page: data slot missing; rebuild web/")
 	}
-	return buf.Bytes(), nil
+	data, err := json.Marshal(s)
+	if err != nil {
+		return nil, fmt.Errorf("dashboard data: %w", err)
+	}
+	filled := []byte(`<script id="claudetrack-data" type="application/json">` + string(data) + `</script>`)
+	return bytes.Replace(page, dataSlot, filled, 1), nil
 }
 
 func active(d Day) bool {

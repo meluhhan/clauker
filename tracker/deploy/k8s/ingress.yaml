@@ -14,9 +14,38 @@ spec:
   rules:
     - host: HOSTNAME
       http:
+        # Only the paths laptops and probes use are public.
         paths:
-          - path: /
-            pathType: Prefix
+          - path: /v1/metrics
+            pathType: Exact
+            backend:
+              service:
+                name: claudetrack
+                port:
+                  name: otlp-http
+          - path: /v1/logs
+            pathType: Exact
+            backend:
+              service:
+                name: claudetrack
+                port:
+                  name: otlp-http
+          - path: /v1/alerts/secret
+            pathType: Exact
+            backend:
+              service:
+                name: claudetrack
+                port:
+                  name: otlp-http
+          - path: /v1/work
+            pathType: Exact
+            backend:
+              service:
+                name: claudetrack
+                port:
+                  name: otlp-http
+          - path: /healthz
+            pathType: Exact
             backend:
               service:
                 name: claudetrack

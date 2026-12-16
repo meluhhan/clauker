@@ -1,0 +1,27 @@
+{
+  "name": "claudetrack-web",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "The usage dashboard, built as a Wohlig One module plus a small standalone host. See README.md.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "check": "vite build --mode check"
+  },
+  "dependencies": {
+    "@fontsource-variable/fraunces": "^5.2.5",
+    "@fontsource/lato": "^5.2.5",
+    "radix-ui": "^1.8.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.26.2"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitejs/plugin-react": "4.7.0",
+    "tailwindcss": "^4.3.5",
+    "vite": "6.4.6",
+    "vite-plugin-singlefile": "^2.0.0"
+  }
+}

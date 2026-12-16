@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Rendered by install.sh --remote. Shared tracker mode: Claude Code sends its
+     telemetry straight to the shared tracker, so nothing runs here except this
+     hourly job, which sends the person's own git activity (dates and counts
+     only) to the same address. The token is read from a 0600 file, never here. -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.wohlig.claudetrack</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>@BIN@</string>
+		<string>-push-work</string>
+		<string>@REMOTE@</string>
+		<string>-token-file</string>
+		<string>@TOKEN_FILE@</string>
+		<string>-log-file</string>
+		<string>@LOG_DIR@/tracker.log</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>StartInterval</key>
+	<integer>3600</integer>
+	<key>ProcessType</key>
+	<string>Background</string>
+	<key>LowPriorityIO</key>
+	<true/>
+	<key>Umask</key>
+	<integer>63</integer>
+	<key>StandardOutPath</key>
+	<string>@LOG_DIR@/launchd.log</string>
+	<key>StandardErrorPath</key>
+	<string>@LOG_DIR@/launchd.log</string>
+</dict>
+</plist>
