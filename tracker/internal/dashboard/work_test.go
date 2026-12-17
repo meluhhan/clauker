@@ -168,3 +168,35 @@ func TestBulkCommitsLeftOutOfLines(t *testing.T) {
 		t.Errorf("day = %+v, bulk = %d", d, w.BulkCommits)
 	}
 }
+
+func TestSlowRepoIsReportedNotHidden(t *testing.T) {
+	home := t.TempDir()
+	for _, name := range []string{"fast", "slow"} {
+		if err := os.MkdirAll(filepath.Join(home, name, ".git"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run := func(ctx context.Context, _ string, args ...string) ([]byte, error) {
+		if strings.HasSuffix(args[1], "slow") {
+			<-ctx.Done() // git is killed when its time is up
+			return nil, errors.New("signal: killed")
+		}
+		return []byte("@aaa\t1765700000\t\n\n 1 file changed, 1 insertion(+)\n"), nil
+	}
+	c := collector{home: home, git: "git", emails: []string{"me@example.com"}, run: run, repoTimeout: 50 * time.Millisecond}
+
+	w := c.collectWork(context.Background(), time.Unix(1765600000, 0))
+	var commits int64
+	for _, d := range w.Commits {
+		commits += d.Commits
+	}
+	if commits != 1 {
+		t.Errorf("commits = %d, want the fast repo's 1", commits)
+	}
+	if !strings.Contains(w.GitNote, "1 git folder(s) took too long") {
+		t.Errorf("note = %q, want it to say a folder was skipped", w.GitNote)
+	}
+	if strings.Contains(w.GitNote, "slow") {
+		t.Errorf("note = %q names the repo", w.GitNote)
+	}
+}

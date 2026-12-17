@@ -58,13 +58,15 @@ func CollectOwnWork(ctx context.Context, person string, now time.Time) Work {
 	return w
 }
 
-// Limits keep a scan quick and harmless on any laptop.
+// Limits keep a scan harmless on any laptop. The time limits are generous:
+// launchd runs the tracker at background priority, where git takes about
+// three times as long on a large repo. Receiving data never waits for a scan.
 const (
 	maxRepos    = 300
 	bulkLines   = 5000 // lines changed in one commit beyond which it is bulk
 	walkDepth   = 3
-	gitTimeout  = 20 * time.Second
-	scanTimeout = 2 * time.Minute
+	gitTimeout  = 4 * time.Minute
+	scanTimeout = 10 * time.Minute
 	ghTimeout   = 30 * time.Second
 )
 
@@ -87,6 +89,8 @@ type collector struct {
 	gh     string // path to gh, empty if unavailable
 	emails []string
 	run    func(ctx context.Context, name string, args ...string) ([]byte, error)
+	// repoTimeout caps git in one repo; zero means gitTimeout.
+	repoTimeout time.Duration
 }
 
 func newCollector(home string, emails []string) collector {
@@ -115,12 +119,17 @@ func (c collector) collectWork(ctx context.Context, since time.Time) Work {
 		repos := c.findRepos()
 		w.Repos = len(repos)
 		seen := map[string]bool{}
+		slow := 0
 		for _, repo := range repos {
 			if ctx.Err() != nil {
 				w.GitNote = "scan stopped early (too many repos); counts may be low"
 				break
 			}
-			for _, cm := range c.repoCommits(ctx, repo, since) {
+			commits, timedOut := c.repoCommits(ctx, repo, since)
+			if timedOut {
+				slow++
+			}
+			for _, cm := range commits {
 				if seen[cm.hash] { // the same commit in a clone or worktree
 					continue
 				}
@@ -137,6 +146,9 @@ func (c collector) collectWork(ctx context.Context, since time.Time) Work {
 					d.ClaudeCommits++
 				}
 			}
+		}
+		if slow > 0 && w.GitNote == "" {
+			w.GitNote = fmt.Sprintf("%d git folder(s) took too long to read and were skipped; counts may be low", slow)
 		}
 	}
 
@@ -252,9 +264,14 @@ type commit struct {
 
 // repoCommits lists the person's non-merge commits in repo since since.
 // Only hashes, times, line counts and co-author names are read; never
-// commit messages, file names or code.
-func (c collector) repoCommits(ctx context.Context, repo string, since time.Time) []commit {
-	ctx, cancel := context.WithTimeout(ctx, gitTimeout)
+// commit messages, file names or code. timedOut is true when git was
+// stopped for taking too long, so the repo's commits are missing.
+func (c collector) repoCommits(ctx context.Context, repo string, since time.Time) (commits []commit, timedOut bool) {
+	limit := c.repoTimeout
+	if limit == 0 {
+		limit = gitTimeout
+	}
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	args := []string{"-C", repo, "log", "--all", "--no-merges", "--regexp-ignore-case",
 		"--since=" + since.Format(time.RFC3339),
@@ -265,9 +282,10 @@ func (c collector) repoCommits(ctx context.Context, repo string, since time.Time
 	}
 	out, err := c.run(ctx, c.git, args...)
 	if err != nil {
-		return nil // not a usable repo, or git refused: skip it
+		// Without a timeout: not a usable repo, or git refused. Skip it.
+		return nil, errors.Is(ctx.Err(), context.DeadlineExceeded)
 	}
-	return parseLog(out)
+	return parseLog(out), false
 }
 
 var statRE = regexp.MustCompile(`(\d+) (insertion|deletion)`)

@@ -31,10 +31,10 @@ find out who that is.
 
 ## Steps
 
-1. **Build** (on a Mac with Go): `deploy/fleet/build-release.sh 0.1.4`
-   writes `dist/claudetrack-0.1.4.tar.gz` and `dist/fleet-install.sh`.
+1. **Build** (on a Mac with Go): `deploy/fleet/build-release.sh 0.1.5`
+   writes `dist/claudetrack-0.1.5.tar.gz` and `dist/fleet-install.sh`.
 2. **Publish** the tarball with the command the build prints:
-   `gh release create v0.1.4 dist/claudetrack-0.1.4.tar.gz --repo wohlig/claude_tracker`.
+   `gh release create v0.1.5 dist/claudetrack-0.1.5.tar.gz --repo wohlig/claude_tracker`.
    Rebuilding changes the SHA-256, so publish the tarball from the same
    build as the `fleet-install.sh` you hand over.
 3. **Upload** to Fleet: Controls → Scripts → Add → `fleet-install.sh`,
@@ -70,7 +70,7 @@ find out who that is.
 ## Test locally before Fleet
 
 ```bash
-deploy/fleet/build-release.sh 0.1.4    # then publish as in step 2
+deploy/fleet/build-release.sh 0.1.5    # then publish as in step 2
 sudo bash dist/fleet-install.sh
 deploy/fleet/status.sh                 # RESULT: OK; files in your home are owned by you
 ```
@@ -78,5 +78,5 @@ deploy/fleet/status.sh                 # RESULT: OK; files in your home are owne
 ## Fleet Premium
 
 Premium can install custom packages instead: `deploy/fleet/build-pkg.sh
-0.1.4` builds a `.pkg` with the same payload. Upload it under Software,
+0.1.5` builds a `.pkg` with the same payload. Upload it under Software,
 install it on the host, then run `setup.sh` from Scripts.
