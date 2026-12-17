@@ -4,7 +4,7 @@
      GET /api/claude-usage/team      { generated_at, members: [Member] } (internal/dashboard/team.go)
 
    Here, as a page opened from disk, both answer from the data the tracker wrote into the page. Inside Wohlig One, the
-   portal's own api() calls its server, which asks the shared tracker. */
+   portal's own api() calls its server. */
 async function embedded() {
   const el = document.getElementById("claudetrack-data");
   let data = null;

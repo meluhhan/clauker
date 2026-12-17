@@ -10,15 +10,10 @@
 # only that managed source ("first-wins") and ignores the local file. User
 # settings still apply underneath it.
 #
-# Usage: deploy/macos/install.sh [--prebuilt DIR] [--remote https://HOST]
+# Usage: deploy/macos/install.sh [--prebuilt DIR]
 #   --prebuilt DIR  use ready binaries (DIR/claudetrack-darwin-arm64 or
 #                   -amd64) instead of building with Go; used by the Fleet
 #                   package, so the Mac needs no Go toolchain.
-#   --remote URL    shared tracker mode: Claude Code reports to the shared
-#                   tracker at URL instead of one on this Mac, and an hourly
-#                   job sends the person's own git activity (counts only)
-#                   there. Needs the shared token: $CLAUDETRACK_TOKEN, or
-#                   typed in when asked. No local server or dashboard.
 set -euo pipefail
 
 readonly LABEL="com.wohlig.claudetrack"
@@ -59,16 +54,13 @@ render() {
   ! grep -q '@[A-Z_]*@' "${out}" || die "unrendered placeholder in ${out}"
 }
 
-prebuilt="" remote=""
+prebuilt=""
 while (($#)); do
   case "$1" in
     --prebuilt) [[ $# -ge 2 ]] || die "--prebuilt needs a directory"; prebuilt="$2"; shift 2 ;;
-    --remote) [[ $# -ge 2 ]] || die "--remote needs an address"; remote="${2%/}"; shift 2 ;;
-    *) die "unknown argument: $1 (usage: install.sh [--prebuilt DIR] [--remote https://HOST])" ;;
+    *) die "unknown argument: $1 (usage: install.sh [--prebuilt DIR])" ;;
   esac
 done
-# The token travels with every request: never in clear text.
-[[ -z "${remote}" || "${remote}" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ ]] || die "--remote must be https://HOST, got: ${remote}"
 
 [[ "$(uname -s)" == "Darwin" ]] || die "macOS only"
 # Everything here belongs to the user; run as root it would create
@@ -106,17 +98,7 @@ chmod 755 "${tmp_bin}"
 
 step "Token and headers helper"
 mkdir -p "${CONF_DIR}" && chmod 700 "${CONF_DIR}"
-if [[ -n "${remote}" ]]; then
-  # The shared tracker's token, the same for everyone; never on the command line.
-  token="${CLAUDETRACK_TOKEN:-}"
-  if [[ -z "${token}" && -t 0 ]]; then
-    read -rsp "    Shared tracker token: " token && echo
-  fi
-  [[ ${#token} -ge 16 && ${#token} -le 512 && "${token}" != *[!A-Za-z0-9_-]* ]] || die "the shared token is missing or malformed (set CLAUDETRACK_TOKEN or type it when asked)"
-  (umask 077 && printf '%s\n' "${token}" > "${TOKEN_FILE}")
-  unset token
-  echo "    saved the shared token in ${TOKEN_FILE}"
-elif [[ ! -s "${TOKEN_FILE}" ]]; then
+if [[ ! -s "${TOKEN_FILE}" ]]; then
   (umask 077 && openssl rand -hex 32 > "${TOKEN_FILE}")
   echo "    created ${TOKEN_FILE}"
 fi
@@ -136,48 +118,31 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do
   launchctl print "${domain}/${LABEL}" >/dev/null 2>&1 || break
   sleep 0.5
 done
-if [[ -z "${remote}" ]] && lsof -nP -iTCP:"${ADDR##*:}" -sTCP:LISTEN >/dev/null 2>&1; then
+if lsof -nP -iTCP:"${ADDR##*:}" -sTCP:LISTEN >/dev/null 2>&1; then
   die "port ${ADDR##*:} is already in use by: $(lsof -nP -iTCP:"${ADDR##*:}" -sTCP:LISTEN | awk 'NR==2{print $1" (pid "$2")"}')"
 fi
 mv -f "${tmp_bin}" "${BIN}"
 
-if [[ -n "${remote}" ]]; then
-  step "Hourly git activity job ${LABEL}"
-  render "${here}/${LABEL}.push.plist.tmpl" "${PLIST}" \
-    "BIN=${BIN}" "REMOTE=${remote}" "TOKEN_FILE=${TOKEN_FILE}" "LOG_DIR=${LOG_DIR}"
-  plutil -lint -s "${PLIST}" || die "invalid plist ${PLIST}"
-  launchctl bootstrap "${domain}" "${PLIST}"
+step "Starting service ${LABEL}"
+render "${here}/${LABEL}.plist.tmpl" "${PLIST}" \
+  "BIN=${BIN}" "ADDR=${ADDR}" "DATA_DIR=${DATA_DIR}" \
+  "TOKEN_FILE=${TOKEN_FILE}" "LOG_DIR=${LOG_DIR}" "DASH_DIR=${DASH_DIR}"
+plutil -lint -s "${PLIST}" || die "invalid plist ${PLIST}"
+launchctl bootstrap "${domain}" "${PLIST}"
 
-  step "Shared tracker check"
-  if [[ "$(curl -s --max-time 10 "${remote}/healthz" || true)" == "ok" ]]; then
-    echo "    ${remote} is up"
-  else
-    echo "    warning: ${remote} did not answer; usage is sent once it does" >&2
-  fi
-  endpoint="${remote}"
-else
-  step "Starting service ${LABEL}"
-  render "${here}/${LABEL}.plist.tmpl" "${PLIST}" \
-    "BIN=${BIN}" "ADDR=${ADDR}" "DATA_DIR=${DATA_DIR}" \
-    "TOKEN_FILE=${TOKEN_FILE}" "LOG_DIR=${LOG_DIR}" "DASH_DIR=${DASH_DIR}"
-  plutil -lint -s "${PLIST}" || die "invalid plist ${PLIST}"
-  launchctl bootstrap "${domain}" "${PLIST}"
-
-  step "Health check"
-  status=""
-  for _ in $(seq 1 20); do
-    status="$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://${ADDR}/v1/logs" || true)"
-    [[ "${status}" == "401" ]] && break
-    sleep 0.5
-  done
-  [[ "${status}" == "401" ]] || die "tracker not answering (got '${status}'); see ${LOG_DIR}/tracker.log and launchd.log"
-  echo "    tracker is up and refuses unauthenticated requests"
-  endpoint="http://${ADDR}"
-fi
+step "Health check"
+status=""
+for _ in $(seq 1 20); do
+  status="$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://${ADDR}/v1/logs" || true)"
+  [[ "${status}" == "401" ]] && break
+  sleep 0.5
+done
+[[ "${status}" == "401" ]] || die "tracker not answering (got '${status}'); see ${LOG_DIR}/tracker.log and launchd.log"
+echo "    tracker is up and refuses unauthenticated requests"
 
 step "Claude Code settings"
 render "${here}/managed-settings.json.tmpl" "${SETTINGS_OUT}" \
-  "ENDPOINT=${endpoint}" "HEADERS_HELPER=${HELPER}" "GUARD=${GUARD}"
+  "ENDPOINT=http://${ADDR}" "HEADERS_HELPER=${HELPER}" "GUARD=${GUARD}"
 plutil -convert xml1 -o /dev/null "${SETTINGS_OUT}" || die "invalid JSON ${SETTINGS_OUT}"
 
 mkdir -p "$(dirname "${USER_SETTINGS}")"
@@ -203,8 +168,4 @@ fi
 
 echo
 echo "Done. Restart any open Claude Code sessions; new ones report automatically."
-if [[ -n "${remote}" ]]; then
-  echo "Your usage appears in Wohlig One (My work > Claude usage) within about 15 minutes."
-else
-  echo "Your usage dashboard: open \"${DASH_DIR}/index.html\" (updates every 15 minutes)."
-fi
+echo "Your usage dashboard: open \"${DASH_DIR}/index.html\" (updates every 15 minutes)."

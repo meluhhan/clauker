@@ -7,7 +7,7 @@
 # Then publish: gh release create vVERSION OUT_DIR/claudetrack-VERSION.tar.gz
 set -euo pipefail
 
-readonly REPO="meluhhan/clauker"
+readonly REPO="wohlig/claude_tracker"
 
 die() { echo "build-release: $*" >&2; exit 1; }
 [[ $# -ge 1 ]] || die "usage: build-release.sh VERSION [OUT_DIR]"

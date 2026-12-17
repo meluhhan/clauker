@@ -27,7 +27,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/meluhhan/clauker/tracker/internal/cloudsql"
 	"github.com/meluhhan/clauker/tracker/internal/dashboard"
 	"github.com/meluhhan/clauker/tracker/internal/fixture"
 	"github.com/meluhhan/clauker/tracker/internal/logfile"
@@ -35,16 +34,13 @@ import (
 	"github.com/meluhhan/clauker/tracker/internal/pipeline"
 	"github.com/meluhhan/clauker/tracker/internal/receiver"
 	"github.com/meluhhan/clauker/tracker/internal/store"
-	"github.com/meluhhan/clauker/tracker/internal/workpush"
 )
 
 const (
 	tokenEnv        = "CLAUDETRACK_TOKEN"
 	webhookEnv      = "CLAUDETRACK_ALERT_WEBHOOK"
-	databaseEnv     = "CLAUDETRACK_DATABASE_URL"
 	shutdownTimeout = 10 * time.Second
-	// dashboardEvery is how often the optional dashboard is rebuilt, and
-	// how often the numbers are copied to Cloud SQL.
+	// dashboardEvery is how often the optional dashboard is rebuilt.
 	dashboardEvery = 15 * time.Minute
 )
 
@@ -69,12 +65,6 @@ type config struct {
 	logMaxMB     int64
 	token        string
 	webhook      string
-	// pushWork, when set, is the shared tracker's address: instead of
-	// serving, read the person's own git activity once, send it, and exit.
-	pushWork string
-	// databaseURL, when set, is Wohlig One's Postgres (Cloud SQL): the
-	// numbers are copied there for its Claude usage pages.
-	databaseURL string
 }
 
 func parseConfig(args []string, getenv func(string) string) (config, error) {
@@ -89,7 +79,6 @@ func parseConfig(args []string, getenv func(string) string) (config, error) {
 	flags.StringVar(&cfg.logFile, "log-file", "", "write logs here instead of stderr, rotated by size")
 	flags.Int64Var(&cfg.logMaxMB, "log-max-mb", 10, "rotate -log-file at this size in MiB (one old file is kept)")
 	flags.StringVar(&cfg.dashboardDir, "dashboard-dir", "", "if set, write a personal usage CSV and index.html here every 15 minutes (pilot aid)")
-	flags.StringVar(&cfg.pushWork, "push-work", "", "send this Mac's own git activity (commits, PRs: counts only) to the shared tracker at this https address, then exit")
 	flags.StringVar(&cfg.tokenFile, "token-file", "", "file holding the bearer token (mode 0600); used when $"+tokenEnv+" is unset")
 	if err := flags.Parse(args); err != nil {
 		return config{}, err
@@ -99,7 +88,6 @@ func parseConfig(args []string, getenv func(string) string) (config, error) {
 	}
 	cfg.token = getenv(tokenEnv)
 	cfg.webhook = getenv(webhookEnv)
-	cfg.databaseURL = getenv(databaseEnv)
 	if cfg.token == "" && cfg.tokenFile != "" {
 		token, err := readTokenFile(cfg.tokenFile)
 		if err != nil {
@@ -176,9 +164,6 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 		logOut = lf
 	}
 	logger := slog.New(slog.NewTextHandler(logOut, &slog.HandlerOptions{Level: level}))
-	if cfg.pushWork != "" {
-		return pushWork(ctx, cfg, logger)
-	}
 	if cfg.token == "" {
 		logger.Warn("authentication disabled; acceptable only on loopback", "env", tokenEnv)
 	}
@@ -224,10 +209,7 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- srv.ListenAndServe() }()
 	logger.Info("listening", "addr", cfg.addr, "data_dir", cfg.dataDir, "capture_dir", cfg.captureDir,
-		"alert_webhook", cfg.webhook != "", "cloud_sql", cfg.databaseURL != "", "dashboard_dir", cfg.dashboardDir)
-	if cfg.databaseURL != "" {
-		go cloudsql.Run(ctx, logger, cfg.dataDir, cfg.databaseURL, dashboardEvery)
-	}
+		"alert_webhook", cfg.webhook != "", "dashboard_dir", cfg.dashboardDir)
 	if cfg.dashboardDir != "" {
 		go dashboard.Run(ctx, logger, cfg.dataDir, cfg.dashboardDir, dashboardEvery)
 	}
@@ -246,31 +228,5 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 		return fmt.Errorf("shutdown: %w", err)
 	}
 	logger.Info("stopped")
-	return nil
-}
-
-// pushWork reads the person's own git activity and sends it to the shared
-// tracker once. The LaunchAgent runs it hourly.
-func pushWork(ctx context.Context, cfg config, logger *slog.Logger) error {
-	base, err := workpush.CheckURL(cfg.pushWork)
-	if err != nil {
-		return err
-	}
-	if cfg.token == "" {
-		return fmt.Errorf("-push-work needs the token ($%s or -token-file)", tokenEnv)
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return err
-	}
-	person, err := workpush.AccountEmail(home)
-	if err != nil {
-		return err
-	}
-	w := workpush.Clean(dashboard.CollectOwnWork(ctx, person, time.Now()))
-	if err := workpush.Push(ctx, base, cfg.token, workpush.Report{Person: person, Work: w}); err != nil {
-		return err
-	}
-	logger.Info("own git activity sent", "repos", w.Repos, "days", len(w.Commits), "prs_known", w.PRsKnown)
 	return nil
 }

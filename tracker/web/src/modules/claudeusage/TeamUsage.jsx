@@ -48,7 +48,7 @@ export default function TeamUsage() {
     <section className="section">
       {head}
       {data.scope === "device" && (
-        <Callout>This device records only its owner's usage, so the team shows one person. Everyone appears here once the shared tracker is live.</Callout>
+        <Callout>This device records only its owner's usage, so the team shows one person.</Callout>
       )}
       <div className="grid grid-cols-4 gap-4 max-lg:grid-cols-2">
         <Stat label="People active" value={`${num(active)} of ${num(all.length)}`} />

@@ -1,9 +1,0 @@
-# Keep real data, captures, builds and deploy files out of the image.
-data/
-fixtures/
-claudetrack
-tracker
-deploy/
-*.md
-.git
-web/node_modules

@@ -20,8 +20,7 @@ import (
 // Work is the person's own git activity: every commit and pull request they
 // authored, whether or not Claude helped. It is read from local repos and
 // the person's own `gh` login. Only dates and counts: no commit messages,
-// code, repo names or paths. On a laptop it goes into the dashboard files;
-// with -push-work it is also sent to the shared tracker (see Push).
+// code, repo names or paths. It goes into the dashboard files.
 type Work struct {
 	Commits map[string]*WorkDay `json:"commits"` // by IST date
 	// Repos is how many local repos were scanned.

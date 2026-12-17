@@ -8,7 +8,7 @@ import (
 )
 
 // Member is one person's last 30 days, for the team view. On a laptop the
-// team is just its owner; on the shared tracker it is everyone.
+// team is just its owner.
 type Member struct {
 	Person     string `json:"person"`
 	Seat       string `json:"seat,omitempty"` // Claude seat type, e.g. "standard", "premium"

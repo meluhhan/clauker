@@ -5,7 +5,7 @@ A Claude Code usage tracker for one Mac.
 - Every Claude Code on the machine reports to it automatically: terminal, VS Code/Antigravity extensions, and the Code tab in Claude Desktop.
 - It stores metadata only: tokens, cost, model, commits, PRs, lines changed, and edit and tool decisions. Never prompts, responses or code.
 
-The company version has the same shape: the same tracker runs on GKE and writes to BigQuery, and the Claude admin console's managed settings point every Claude Code at it. Nothing is installed on laptops.
+For a team, Fleet installs this same tracker on each Mac (see `deploy/fleet/README.md`). It sends no usage anywhere itself. A separate uploader, not in this repo, can read the [stored files](#stored-files) and send them to a company server.
 
 ```
 login → launchd starts tracker (restarts on crash)
@@ -35,12 +35,39 @@ Why user settings and not `/Library/Application Support/ClaudeCode/managed-setti
 | What | Where |
 |------|-------|
 | Binary | `~/Library/Application Support/claudetrack/bin/claudetrack` |
-| Data | `~/Library/Application Support/claudetrack/data/{events,metrics}/YYYY-MM-DD.ndjson` |
+| Data | `~/Library/Application Support/claudetrack/data/{events,metrics,alerts}/YYYY-MM-DD.ndjson` (see [Stored files](#stored-files)) |
 | Log | `~/Library/Logs/claudetrack/tracker.log` (rotates at 10 MiB, keeps one `.1`); `launchd.log` gets only startup errors and crashes |
 | Token + headers helper | `~/.config/claudetrack/` |
 | Service | `~/Library/LaunchAgents/com.wohlig.claudetrack.plist` |
 
 Status: `launchctl print gui/$(id -u)/com.wohlig.claudetrack | grep state`
+
+## Stored files
+
+Other programs may read these files. They must only read them, never change them.
+
+| File | Holds |
+|------|-------|
+| `data/metrics/YYYY-MM-DD.ndjson` | One row per metric reading: `name`, `value`, `time`, who and which session, labels in `attributes` |
+| `data/events/YYYY-MM-DD.ndjson` | One row per event (`api_request`, `tool_result`, ...): tokens, cost in millionths of a dollar (`cost_micros`), durations, sizes |
+| `data/alerts/YYYY-MM-DD.ndjson` | One row per prompt the key guard blocked: session and `kind` of key, never the key |
+| `~/Claude Usage/usage-daily.csv` | One row per active day, last 90 days |
+
+**Format promise:** every row has `schema_version`, now 1. New fields may be added under 1, so ignore names you don't know. Renaming or removing a field, or changing its meaning, makes it 2. Most fields are left out when zero or empty; a metric's `value` is always there. All fields are listed in `internal/rows/rows.go` and `secret.go`; tests fail if one changes.
+
+**Reading the rows:**
+- **Days:** files are named by the UTC day the row was received; the CSV uses IST days. Take the day from `time`, or from `received_at` when `time_suspect` is true.
+- **New lines:** files only grow, except that a half-written last line is cut off after a crash. Read only lines that end in a newline. If a file is shorter than where you stopped, read it again from the start.
+- **Duplicates:** the same reading can be stored twice. Count each `dedupe_key` once.
+- **Adding up metrics:** when `temporality` is `delta` (what Claude Code sends), each `value` is the amount since the last reading, so add them up.
+- **Cost and tokens are in both metrics and events.** Use one, never the sum. The CSV and dashboard use the `api_request` events.
+- **Keep time:** the tracker never deletes these files.
+
+**Reading the CSV:**
+- It's rewritten every 15 minutes and past days can change, so replace a day, don't add to it. Days older than 90 days drop out.
+- Read columns by name: older builds have fewer, and new ones go at the end.
+- It doesn't say whose numbers they are. If two Claude accounts are used on one Mac, they're added together; use the rows to tell them apart.
+- `my_prs_opened` and `my_prs_merged` are 0 when the GitHub CLI isn't signed in, which means unknown, not none.
 
 ## Report
 
@@ -59,9 +86,9 @@ Needs `duckdb`.
 
 ## Personal dashboard (pilot, temporary)
 
-While data stays on each Mac, the tracker keeps a personal view of it in `~/Claude Usage/`, rebuilt every 15 minutes:
+The tracker keeps a personal view of the data in `~/Claude Usage/`, rebuilt every 15 minutes:
 
-- `index.html`: open it in any browser. Totals, cost per day by model, where you work, tips, blocked keys, and a daily table. Works offline; nothing leaves the Mac.
+- `index.html`: open it in any browser. Totals, cost per day by model, where you work, tips, blocked keys, and a daily table. Works offline; the page itself sends nothing.
 - `usage-daily.csv`: the same daily numbers for Excel or Numbers.
 
 **Your own commits and PRs** also appear, refreshed hourly, whether or not Claude helped:
@@ -71,7 +98,7 @@ While data stays on each Mac, the tracker keeps a personal view of it in `~/Clau
 - **Bulk commits:** a commit over 5,000 lines still counts, but its lines don't.
 - **PRs:** from `gh search prs --author=@me`, so you need the [GitHub CLI](https://cli.github.com) and `gh auth login`. Without it, the page says so.
 - **What is read:** only dates, counts, line stats and the Co-authored-by trailer, which marks Claude-assisted commits. No commit messages, code or repo names.
-- **Where it goes:** none of it reaches the tracker rows or any server.
+- **Where it goes:** into these two files only, not the tracker rows. If an uploader is installed and sends `usage-daily.csv`, these counts go with it.
 
 The page is built from `web/` (React, styled like Wohlig One; see `web/README.md`) and embedded in the binary, so it needs no network. It has two views: **My usage**, and **Team**, which on a laptop shows only you.
 
@@ -95,7 +122,7 @@ Ask first. Then:
 2. Install Go and `jq` (`brew install go jq duckdb`).
 3. Run `deploy/macos/install.sh` and restart their Claude Code.
 
-Their data stays on their laptop; they run `report.sh` there. macOS only for now.
+The tracker keeps their data on their laptop; they run `report.sh` there. If you also install an uploader, tell them first what it sends and who sees it. macOS only for now.
 
 ## Safety
 
@@ -120,7 +147,7 @@ gofmt -l . && go vet ./... && staticcheck ./... && go test -race -cover ./...
 go build -o claudetrack . && CLAUDETRACK_TOKEN=dev ./claudetrack -addr 127.0.0.1:8080 -capture-dir fixtures
 ```
 
-Flags: `-addr` (default `127.0.0.1:4318`), `-data-dir`, `-token-file`, `-log-file` and `-log-max-mb` (default 10), `-capture-dir` (keeps raw requests as fixtures), `-max-body-bytes`, `-min-free-mb`, `-v`. Environment: `CLAUDETRACK_TOKEN`, `CLAUDETRACK_ALERT_WEBHOOK`, `CLAUDETRACK_DATABASE_URL` (Wohlig One's Postgres: every 15 minutes the daily totals are copied to `claude_usage_daily` and `claude_usage_people` for its Claude usage pages; see `deploy/k8s/README.md`).
+Flags: `-addr` (default `127.0.0.1:4318`), `-data-dir`, `-token-file`, `-log-file` and `-log-max-mb` (default 10), `-capture-dir` (keeps raw requests as fixtures), `-max-body-bytes`, `-min-free-mb`, `-v`. Environment: `CLAUDETRACK_TOKEN`, `CLAUDETRACK_ALERT_WEBHOOK`.
 
 `data/` and `fixtures/` hold real work emails. They're git-ignored: never commit or share them.
 
@@ -137,8 +164,6 @@ Flags: `-addr` (default `127.0.0.1:4318`), `-data-dir`, `-token-file`, `-log-fil
 | `sql/` | DuckDB load (dedupe, delta conversion), insights, report |
 | `deploy/macos/` | LaunchAgent, headers helper, settings template, install and uninstall |
 | `deploy/hooks/` | Key-guard hook and its tests (Go tests run the real script) |
-| `Dockerfile` | Non-root distroless image; listens on `:4318`, writes to `/data` |
 | `web/` | The dashboard page (React, Wohlig One look): a portable `claudeusage` module plus a small host. Built into `internal/dashboard/web/index.html` |
 | `internal/dashboard` | Pilot aid: personal CSV + offline HTML dashboard (removable) |
 | `deploy/fleet/` | Fleet rollout (works on Fleet Free): release builder, fleet-install, status and remove scripts. Steps in its README |
-| `deploy/k8s/` | GKE pilot: one pod, disk, HTTPS ingress, probes on `/healthz`. Steps in its README |

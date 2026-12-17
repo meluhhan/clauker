@@ -34,8 +34,8 @@ inlined and the content security policy refuses anything else.
 
 ## Wohlig One
 
-Wohlig One has its own Claude usage pages (a branch of hr-automation), built in its own patterns and reading
-the numbers the shared tracker copies into Cloud SQL (`internal/cloudsql`, see `deploy/k8s/README.md`).
+Wohlig One has its own Claude usage pages, built in its own patterns and reading from its own database.
+Nothing in this repo fills that database.
 They reuse this folder's chart (`parts.jsx`) and number formats (`format.js`): change those here first, then
 copy them across.
 

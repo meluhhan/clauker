@@ -13,7 +13,7 @@ Claude Code (terminal, VS Code / Antigravity / Cursor extension, Desktop Code ta
 tracker (Go)  ──▶  allowlist + strip content  ──▶  append-only NDJSON (fsync)  ──▶  DuckDB SQL report
 ```
 
-**Status:** the local, single-machine version is built, tested and running (below); it's verified on the terminal, an IDE extension and Claude Desktop's Code tab. The team version runs the same tracker on GKE with BigQuery storage. Its plan is in DevOps review (internal doc, not in this repo).
+**Status:** the local, single-machine version is built, tested and running (below); it's verified on the terminal, an IDE extension and Claude Desktop's Code tab. For a team, Fleet installs the same tracker on each Mac ([steps](tracker/deploy/fleet/README.md)). The tracker itself sends no usage off the laptop; a separate uploader, not in this repo, can read its files ([format](tracker/README.md#stored-files)) and send them to a company server.
 
 ## Quick start (macOS)
 
@@ -85,9 +85,7 @@ Note: if your organization pushes **server-managed settings** from the Claude ad
 | `tracker/deploy/hooks/` | Key-guard hook script and the tests that run it |
 | `tracker/sql/` | DuckDB load, insights and report |
 | `tracker/deploy/macos/` | LaunchAgent, headers helper, install and uninstall |
-| `tracker/Dockerfile` | Small non-root image for GKE (distroless) |
 | `tracker/deploy/fleet/` | Fleet rollout to chosen Macs (scripts only, Fleet Free) |
-| `tracker/deploy/k8s/` | GKE pilot manifests and the deploy steps |
 
 More detail: [tracker/README.md](tracker/README.md).
 

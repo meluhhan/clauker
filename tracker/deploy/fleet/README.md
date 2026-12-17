@@ -1,8 +1,10 @@
 # Rolling out with Fleet (macOS)
 
 Installs the tracker and the API-key guard on chosen Macs, with nothing
-done by hand on the laptop. Each Mac keeps its own data until the shared
-(GKE) tracker is live. Works on **Fleet Free**: scripts only.
+done by hand on the laptop. Each Mac keeps its own data; Fleet only installs
+the tracker and doesn't read what it collects. Sending the data to a company
+server is the job of a separate uploader, not in this repo. Works on
+**Fleet Free**: scripts only.
 
 ```
 build-release.sh ──► claudetrack-X.Y.Z.tar.gz ──► GitHub release (public, no secrets)
@@ -24,14 +26,15 @@ find out who that is.
 - macOS 15 or newer (uses the built-in `/usr/bin/jq`).
 - The Macs can reach `github.com` over HTTPS.
 - Tell the users first: usage counts and cost are collected, never prompts
-  or code; prompts containing API keys are blocked.
+  or code; prompts containing API keys are blocked. If an uploader will also
+  run, say what it sends, who sees it and how long it's kept.
 
 ## Steps
 
 1. **Build** (on a Mac with Go): `deploy/fleet/build-release.sh 0.1.4`
    writes `dist/claudetrack-0.1.4.tar.gz` and `dist/fleet-install.sh`.
 2. **Publish** the tarball with the command the build prints:
-   `gh release create v0.1.4 dist/claudetrack-0.1.4.tar.gz --repo meluhhan/clauker`.
+   `gh release create v0.1.4 dist/claudetrack-0.1.4.tar.gz --repo wohlig/claude_tracker`.
    Rebuilding changes the SHA-256, so publish the tarball from the same
    build as the `fleet-install.sh` you hand over.
 3. **Upload** to Fleet: Controls → Scripts → Add → `fleet-install.sh`,
@@ -50,7 +53,7 @@ find out who that is.
 - **Upgrade:** build and publish a higher version, replace
   `fleet-install.sh` in Fleet, run it on each Mac. Data and token are kept.
 - **Remove:** run `remove.sh`. Claude Code keeps working; only our
-  settings and the hook are removed.
+  settings and the hook are removed. An uploader has its own removal.
 
 ## When a script fails
 
