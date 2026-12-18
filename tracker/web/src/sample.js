@@ -29,7 +29,7 @@ const team = people.map(([person, seat, scale]) => {
 }).sort((a, b) => b.last30.cost - a.last30.cost);
 
 export const SAMPLE = {
-  person: "dev.one@example.com", generated_at: "2026-12-15 18:30 IST", days,
+  person: "dev.one@example.com", seat: "standard", plan: "team", generated_at: "2026-12-15 18:30 IST", days,
   last7: sum(days.slice(-7)), last30: sum(days.slice(-30)),
   surfaces: [{ label: "IDE / scripts", n: 41 }, { label: "Terminal", n: 12 }, { label: "Desktop app", n: 3 }],
   key_kinds: [{ label: "AWS access key", n: 1 }],

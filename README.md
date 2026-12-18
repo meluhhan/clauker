@@ -13,7 +13,7 @@ Claude Code (terminal, VS Code / Antigravity / Cursor extension, Desktop Code ta
 tracker (Go)  ──▶  allowlist + strip content  ──▶  append-only NDJSON (fsync)  ──▶  DuckDB SQL report
 ```
 
-**Status:** the local, single-machine version is built, tested and running (below); it's verified on the terminal, an IDE extension and Claude Desktop's Code tab. For a team, Fleet installs the same tracker on each Mac ([steps](tracker/deploy/fleet/README.md)). The tracker itself sends no usage off the laptop; a separate uploader, not in this repo, can read its files ([format](tracker/README.md#stored-files)) and send them to a company server.
+**Status:** the local, single-machine version is built, tested and running (below); it's verified on the terminal, an IDE extension and Claude Desktop's Code tab. For a team, Fleet installs the same tracker on each Mac ([steps](tracker/deploy/fleet/README.md)); a pilot on a handful of Macs is running, with the uploader sending to a company server. The tracker itself sends no usage off the laptop; a separate uploader, not in this repo, can read its files ([format](tracker/README.md#stored-files)) and send them to a company server.
 
 ## Quick start (macOS)
 

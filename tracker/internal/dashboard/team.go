@@ -115,3 +115,25 @@ func seatFit(m Member) string {
 	}
 	return ""
 }
+
+// mySeat puts the person's own seat, plan and seat-fit note on the page, so
+// "My usage" shows them. The newest row that reports a seat wins.
+func mySeat(s *Summary, in input) {
+	var newest time.Time
+	note := func(id rows.Identity, at time.Time) {
+		if id.UserKey == s.Person && id.SeatType != "" && !at.Before(newest) {
+			s.Seat, s.Plan, newest = id.SeatType, id.Plan, at
+		}
+	}
+	for _, e := range in.events {
+		note(e.Identity, e.Time)
+	}
+	for _, m := range in.metrics {
+		note(m.Identity, m.Time)
+	}
+	for _, m := range s.Team {
+		if m.Person == s.Person {
+			s.Fit = m.Fit
+		}
+	}
+}

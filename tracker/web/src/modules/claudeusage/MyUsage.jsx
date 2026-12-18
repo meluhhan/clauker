@@ -1,11 +1,25 @@
 import { useMemo, useState } from "react";
-import { Callout, CardSkeleton, Icon, SectionHead, StatsSkeleton, scrollRegion } from "../../components/ui.jsx";
+import { Callout, CardSkeleton, Icon, Pill, SectionHead, StatsSkeleton, scrollRegion } from "../../components/ui.jsx";
 import { useGet } from "./useGet.js";
 import { BarList, Card, Legend, RangeSwitch, Tile, Tiles, UsageChart } from "./parts.jsx";
 import { dayShort, hours, money, num, pct, sum } from "./format.js";
 
 /* My usage: one person's Claude Code usage over 7, 30 or 90 days. What is measured, never what was said: counts, time
    and the value of the usage at API list prices. Prompts, code and replies are never recorded. */
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/* The person's Claude seat and plan as Claude Code reports them ("Standard seat · Team plan"), and a note when the seat
+   may not fit their use. Nothing shows when the data has no seat. */
+function SeatPills({ seat, plan, fit }) {
+  if (!seat) return null;
+  return (
+    <>
+      <Pill tone={seat === "premium" ? "info" : "mute"}>{cap(seat)} seat{plan ? ` · ${cap(plan)} plan` : ""}</Pill>
+      {fit && <Pill tone="warn">{fit}</Pill>}
+    </>
+  );
+}
+
 export default function MyUsage() {
   const { data, error } = useGet("/api/claude-usage/summary");
   const [range, setRange] = useState(30);
@@ -15,7 +29,7 @@ export default function MyUsage() {
   const head = (
     <SectionHead title="My Claude usage"
       sub={data ? `Your Claude Code use over the last ${range} days, valued at API list prices. Updated ${data.generated_at}.` : "Your Claude Code use, valued at API list prices."}
-      actions={<RangeSwitch value={range} onChange={setRange} />} />
+      actions={<><SeatPills seat={data?.seat} plan={data?.plan} fit={data?.fit} /><RangeSwitch value={range} onChange={setRange} /></>} />
   );
   if (error) return <section className="section">{head}<Callout>{error}</Callout></section>;
   if (!data) return <section className="section">{head}<StatsSkeleton count={8} className="grid grid-cols-4 gap-4 max-lg:grid-cols-2" /><CardSkeleton lines={6} /></section>;

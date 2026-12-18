@@ -88,7 +88,7 @@ Needs `duckdb`.
 
 The tracker keeps a personal view of the data in `~/Claude Usage/`, rebuilt every 15 minutes:
 
-- `index.html`: open it in any browser. Totals, cost per day by model, where you work, tips, blocked keys, and a daily table. Works offline; the page itself sends nothing.
+- `index.html`: open it in any browser (`open ~/"Claude Usage/index.html"`). Your Claude seat and plan as Claude Code reports them (for example "Standard seat · Team plan", with a note when the seat may not fit your use), totals, cost per day by model, where you work, tips, blocked keys, and a daily table. Works offline; the page itself sends nothing.
 - `usage-daily.csv`: the same daily numbers for Excel or Numbers.
 
 **Your own commits and PRs** also appear, refreshed hourly, whether or not Claude helped:

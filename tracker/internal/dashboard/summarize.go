@@ -50,6 +50,9 @@ type Day struct {
 // Summary is everything the CSV and the page show.
 type Summary struct {
 	Person      string           `json:"person"`
+	Seat        string           `json:"seat,omitempty"` // the person's Claude seat as Claude Code reports it, e.g. "standard"
+	Plan        string           `json:"plan,omitempty"` // their Claude plan, e.g. "team"
+	Fit         string           `json:"fit,omitempty"`  // a plain note when the seat may not fit their use
 	GeneratedAt string           `json:"generated_at"`
 	Days        []Day            `json:"days"` // oldest first, every day of the window
 	Last7       Day              `json:"last7"`

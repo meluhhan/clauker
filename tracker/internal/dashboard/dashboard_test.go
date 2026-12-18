@@ -241,3 +241,27 @@ func TestDue(t *testing.T) {
 		}
 	}
 }
+
+func TestMySeat(t *testing.T) {
+	ev := func(who, plan, seat string, at time.Time) rows.Event {
+		e := rows.Event{Name: "api_request", Time: at, ReceivedAt: at}
+		e.UserKey, e.Plan, e.SeatType = who, plan, seat
+		return e
+	}
+	in := input{events: []rows.Event{
+		ev("me@example.com", "team", "premium", now.Add(-time.Hour)),
+		ev("me@example.com", "team", "standard", now.Add(-2*time.Hour)), // older: loses
+		ev("me@example.com", "", "", now),                               // reports no seat: ignored
+		ev("other@example.com", "enterprise", "premium", now),           // someone else
+	}}
+	s := Summary{Person: "me@example.com", Team: []Member{{Person: "me@example.com", Fit: "Light use for a Premium seat"}}}
+	mySeat(&s, in)
+	if s.Seat != "premium" || s.Plan != "team" || s.Fit != "Light use for a Premium seat" {
+		t.Errorf("seat, plan, fit = %q, %q, %q", s.Seat, s.Plan, s.Fit)
+	}
+	empty := Summary{Person: "me@example.com"}
+	mySeat(&empty, input{})
+	if empty.Seat != "" || empty.Plan != "" || empty.Fit != "" {
+		t.Errorf("no rows should leave the seat empty: %+v", empty)
+	}
+}

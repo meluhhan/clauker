@@ -49,6 +49,7 @@ func Build(dataDir, outDir string, now time.Time, work WorkSource) error {
 	}
 	sum := summarize(in, now, w)
 	sum.Team = team(in, now)
+	mySeat(&sum, in)
 	if err := os.MkdirAll(outDir, 0o700); err != nil {
 		return fmt.Errorf("dashboard dir: %w", err)
 	}

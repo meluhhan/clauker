@@ -42,11 +42,38 @@ find out who that is.
 4. **Install, one Mac at a time**
    1. Host → Scripts → `fleet-install.sh` → Run. Output ends with
       `ask <user> to restart Claude Code`.
-   2. The user restarts Claude Code.
+   2. The user **fully quits** Claude Code and opens it again: Cmd+Q in every
+      terminal, VS Code / Cursor / Antigravity window and the Desktop app.
+      A session that was already open keeps sending without the token, so the
+      tracker refuses it (`status=401` in its log) and nothing is stored.
    3. Host → Scripts → `status.sh` → `RESULT: OK`. Run it again a few
       minutes later: the row counts go up.
    4. Tell the user: their own dashboard opens with `open ~/"Claude Usage/index.html"`
       (double-click; updates every 15 minutes).
+   5. If an uploader is also rolled out, run its install script only after
+      `status.sh` says `RESULT: OK`: it sends what the tracker has stored.
+
+## Check a Mac by hand
+
+Ask the person to run these in Terminal, as themselves (not with sudo):
+
+```sh
+# Is it recording? Today's files should exist and their times move while Claude Code is used.
+ls -lT ~/"Library/Application Support/claudetrack/data"/{events,metrics}/$(TZ=Asia/Kolkata date +%F).ndjson ~/"Claude Usage/index.html"
+
+# No files today? Check the token helper (the cut hides the token) and the tracker's last lines.
+~/.config/claudetrack/otel-headers.sh | cut -c1-24 ; tail -3 ~/Library/Logs/claudetrack/tracker.log
+```
+
+| What you see | Meaning | Fix |
+|---|---|---|
+| Today's files exist, times are recent | Working | Nothing |
+| Dashboard exists, no files today, log ends at `listening` | Claude Code not used (or not restarted) since the install | Quit it fully, reopen, send one prompt |
+| Log shows `rejected request … status=401` | Claude Code was open during the install and has no token | Quit it fully and reopen; the next lines say `accepted request` |
+| Helper prints `{}` | The token file is missing | Run `fleet-install.sh` again |
+
+Only Claude Code is tracked (terminal, IDE extension, Desktop's Code tab), not
+claude.ai chat or the Desktop chat.
 
 ## Upgrade and remove
 
