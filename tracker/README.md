@@ -60,7 +60,7 @@ Other programs may read these files. They must only read them, never change them
 - **New lines:** files only grow, except that a half-written last line is cut off after a crash. Read only lines that end in a newline. If a file is shorter than where you stopped, read it again from the start.
 - **Duplicates:** the same reading can be stored twice. Count each `dedupe_key` once.
 - **Adding up metrics:** when `temporality` is `delta` (what Claude Code sends), each `value` is the amount since the last reading, so add them up.
-- **Cost and tokens are in both metrics and events.** Use one, never the sum. The CSV and dashboard use the `api_request` events.
+- **Cost and tokens are in both metrics and events.** Use one, never the sum. The CSV and dashboard take cost from the `claude_code.cost.usage` metric, because a request's event can be lost when a short desktop-app run ends before its last log batch is sent (about 0.2–0.5% of cost); days without the metric fall back to the `api_request` events. Request and token counts come from the events. `report.sh` still uses the events and shows the metric beside them as a check.
 - **Keep time:** the tracker never deletes these files.
 
 **Reading the CSV:**

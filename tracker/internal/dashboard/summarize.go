@@ -157,6 +157,14 @@ func summarize(in input, now time.Time, work *Work) Summary {
 			}
 		}
 	}
+	// Cost comes from the claude_code.cost.usage metric when a day has it:
+	// Claude Code keeps that total even when a request's event is lost (a
+	// short desktop-app run can end before its last log batch is sent).
+	// Days without the metric fall back to the api_request events.
+	metricMicros := addMetrics(&s, in.metrics)
+	for date, fams := range metricMicros {
+		micros[date] = fams
+	}
 	for date, fams := range micros {
 		d := s.byDate[date]
 		d.OpusUSD = usd(fams["opus"])
@@ -165,8 +173,6 @@ func summarize(in input, now time.Time, work *Work) Summary {
 		d.OtherUSD = usd(fams["other"])
 		d.CostUSD = usd(fams["opus"] + fams["sonnet"] + fams["haiku"] + fams["other"])
 	}
-
-	addMetrics(&s, in.metrics)
 	for _, m := range in.metrics {
 		if m.UserKey != "" && m.UserKey != "unknown" {
 			people[m.UserKey]++
@@ -211,9 +217,12 @@ func summarize(in input, now time.Time, work *Work) Summary {
 	return s
 }
 
-// addMetrics adds the metric readings to their days. Claude Code sends
-// deltas; a cumulative series is turned into deltas the way load.sql does.
-func addMetrics(s *Summary, ms []rows.Metric) {
+// addMetrics adds the metric readings to their days and returns the
+// cost metric in micro-dollars by day and model family (only days that
+// have it). Claude Code sends deltas; a cumulative series is turned into
+// deltas the way load.sql does.
+func addMetrics(s *Summary, ms []rows.Metric) map[string]map[string]int64 {
+	cost := map[string]map[string]int64{}
 	sort.SliceStable(ms, func(i, j int) bool {
 		return eventTime(ms[i].Time, ms[i].ReceivedAt, ms[i].TimeSuspect).
 			Before(eventTime(ms[j].Time, ms[j].ReceivedAt, ms[j].TimeSuspect))
@@ -263,8 +272,17 @@ func addMetrics(s *Summary, ms []rows.Metric) {
 			case "cli":
 				day.ClaudeMinutes = round1(day.ClaudeMinutes + v/60)
 			}
+		case "claude_code.cost.usage":
+			if v < 0 || math.IsNaN(v) || math.IsInf(v, 0) {
+				continue
+			}
+			if cost[day.Date] == nil {
+				cost[day.Date] = map[string]int64{}
+			}
+			cost[day.Date][family(m.Attributes["model"])] += int64(math.Round(v * 1e6))
 		}
 	}
+	return cost
 }
 
 func seriesKey(m rows.Metric) string {

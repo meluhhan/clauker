@@ -265,3 +265,38 @@ func TestMySeat(t *testing.T) {
 		t.Errorf("no rows should leave the seat empty: %+v", empty)
 	}
 }
+
+// Cost comes from the cost metric when a day has it, so a request whose
+// event was lost still counts; days without the metric use the events.
+func TestCostPrefersMetric(t *testing.T) {
+	today, yday := now.Add(-time.Hour), now.Add(-25*time.Hour)
+	opus := map[string]string{"model": "claude-opus-5-5"}
+	sonnet := map[string]string{"model": "claude-sonnet-5-5"}
+	in := input{
+		events: []rows.Event{
+			req("a", "s1", "claude-opus-5-5", 1_000_000, 10, today), // its metric says 1.00
+			// the Sonnet request's event was lost: only the metric has it
+			req("b", "s2", "claude-opus-5-5", 2_000_000, 10, yday), // no metric that day
+		},
+		metrics: []rows.Metric{
+			metric("m1", "claude_code.cost.usage", "delta", 1.0, opus, today),
+			metric("m2", "claude_code.cost.usage", "delta", 0.25, sonnet, today),
+			metric("m3", "claude_code.cost.usage", "delta", -5, opus, today), // bad reading: ignored
+		},
+	}
+	s := summarize(in, now, nil)
+	d := s.Days[len(s.Days)-1]
+	if d.CostUSD != 1.25 || d.OpusUSD != 1 || d.SonnetUSD != 0.25 {
+		t.Errorf("today cost, opus, sonnet = %v, %v, %v; want 1.25, 1, 0.25", d.CostUSD, d.OpusUSD, d.SonnetUSD)
+	}
+	if d.Requests != 1 {
+		t.Errorf("requests still come from events: got %d", d.Requests)
+	}
+	y := s.Days[len(s.Days)-2]
+	if y.CostUSD != 2 || y.OpusUSD != 2 {
+		t.Errorf("a day without the metric should use events: cost %v, opus %v", y.CostUSD, y.OpusUSD)
+	}
+	if s.Last7.CostUSD != 3.25 {
+		t.Errorf("last 7 days cost = %v, want 3.25", s.Last7.CostUSD)
+	}
+}
