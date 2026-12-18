@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds a release for Fleet Free: the payload as a tarball to publish on
-# GitHub, and fleet-install.sh, the one script Fleet runs to fetch, verify
+# GitHub, and claude-tracker-install.sh, the one script Fleet runs to fetch, verify
 # and install it. The tarball holds no secrets.
 #
 # Usage: deploy/fleet/build-release.sh VERSION [OUT_DIR]
@@ -28,9 +28,9 @@ COPYFILE_DISABLE=1 tar -czf "${tarball}" -C "${work}/payload" --uid 0 --gid 0 .
 sha="$(shasum -a 256 "${tarball}" | cut -d' ' -f1)"
 url="https://github.com/${REPO}/releases/download/v${VERSION}/claudetrack-${VERSION}.tar.gz"
 
-script="${out_dir}/fleet-install.sh"
+script="${out_dir}/claude-tracker-install.sh"
 sed -e "s|@VERSION@|${VERSION}|g" -e "s|@URL@|${url}|g" -e "s|@SHA256@|${sha}|g" \
-  "${here}/fleet-install.sh.tmpl" > "${script}"
+  "${here}/claude-tracker-install.sh.tmpl" > "${script}"
 chmod 755 "${script}"
 ! grep -q '@[A-Z0-9]*@' "${script}" || die "unfilled placeholder in ${script}"
 

@@ -166,4 +166,4 @@ Flags: `-addr` (default `127.0.0.1:4318`), `-data-dir`, `-token-file`, `-log-fil
 | `deploy/hooks/` | Key-guard hook and its tests (Go tests run the real script) |
 | `web/` | The dashboard page (React, Wohlig One look): a portable `claudeusage` module plus a small host. Built into `internal/dashboard/web/index.html` |
 | `internal/dashboard` | Pilot aid: personal CSV + offline HTML dashboard (removable) |
-| `deploy/fleet/` | Fleet rollout (works on Fleet Free): release builder, fleet-install, status and remove scripts. Steps in its README |
+| `deploy/fleet/` | Fleet rollout (works on Fleet Free): release builder and the claude-tracker install, status and remove scripts. Steps in its README |

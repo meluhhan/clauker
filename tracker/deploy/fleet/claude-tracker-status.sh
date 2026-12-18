@@ -7,7 +7,7 @@ readonly LABEL="com.wohlig.claudetrack"
 
 user="$(stat -f %Su /dev/console)"
 case "${user}" in
-  ''|root|loginwindow|_mbsetupuser) echo "status: no one is logged in"; exit 1 ;;
+  ''|root|loginwindow|_mbsetupuser) echo "claude-tracker-status: no one is logged in"; exit 1 ;;
 esac
 uid="$(id -u "${user}")"
 home="$(dscl . -read "/Users/${user}" NFSHomeDirectory | awk '{print $2}')"

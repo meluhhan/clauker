@@ -1,6 +1,6 @@
 #!/bin/bash
 # Fleet script: installs the Claude Code usage tracker for the person logged
-# in on this Mac. fleet-install.sh runs it as root once the payload is in
+# in on this Mac. claude-tracker-install.sh runs it as root once the payload is in
 # place (or Fleet does, after the Premium package). It switches to that
 # user, so every file and the background service belong to them. Safe to re-run: it upgrades in place and keeps the
 # data and the token.
@@ -11,7 +11,7 @@ readonly PAYLOAD="/Library/Application Support/claudetrack-installer"
 die() { echo "setup: $*" >&2; exit 1; }
 
 [[ "$(id -u)" -eq 0 ]] || die "run by Fleet as root"
-[[ -x "${PAYLOAD}/deploy/macos/install.sh" ]] || die "payload missing: ${PAYLOAD}; run fleet-install.sh instead"
+[[ -x "${PAYLOAD}/deploy/macos/install.sh" ]] || die "payload missing: ${PAYLOAD}; run claude-tracker-install.sh instead"
 
 user="$(stat -f %Su /dev/console)"
 case "${user}" in

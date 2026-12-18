@@ -7,10 +7,10 @@ set -euo pipefail
 
 readonly PAYLOAD="/Library/Application Support/claudetrack-installer"
 
-die() { echo "remove: $*" >&2; exit 1; }
+die() { echo "claude-tracker-remove: $*" >&2; exit 1; }
 
 [[ "$(id -u)" -eq 0 ]] || die "run by Fleet as root"
-[[ -x "${PAYLOAD}/deploy/macos/uninstall.sh" ]] || die "package files missing: ${PAYLOAD}; run fleet-install.sh, then this again"
+[[ -x "${PAYLOAD}/deploy/macos/uninstall.sh" ]] || die "package files missing: ${PAYLOAD}; run claude-tracker-install.sh, then this again"
 user="$(stat -f %Su /dev/console)"
 case "${user}" in
   ''|root|loginwindow|_mbsetupuser) die "no one is logged in; run again when the user is at their Mac" ;;
@@ -18,4 +18,4 @@ esac
 uid="$(id -u "${user}")"
 cd /
 launchctl asuser "${uid}" sudo -u "${user}" -H /bin/bash "${PAYLOAD}/deploy/macos/uninstall.sh"
-echo "remove: done for ${user}; ask them to restart Claude Code"
+echo "claude-tracker-remove: done for ${user}; ask them to restart Claude Code"

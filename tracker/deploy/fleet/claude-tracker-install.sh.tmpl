@@ -15,7 +15,7 @@ readonly URL="@URL@"
 readonly SHA256="@SHA256@"
 readonly PAYLOAD="/Library/Application Support/claudetrack-installer"
 
-die() { echo "fleet-install: $*" >&2; exit 1; }
+die() { echo "claude-tracker-install: $*" >&2; exit 1; }
 
 [[ "$(id -u)" -eq 0 ]] || die "run by Fleet as root"
 user="$(stat -f %Su /dev/console)"
@@ -26,7 +26,7 @@ esac
 work="$(mktemp -d /tmp/claudetrack-install.XXXXXX)"
 trap 'rm -rf "${work}"' EXIT
 
-echo "fleet-install: downloading ${VERSION}"
+echo "claude-tracker-install: downloading ${VERSION}"
 curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --max-time 300 -o "${work}/payload.tar.gz" "${URL}" \
   || die "download failed: ${URL} (is the Mac online, and the release published?)"
 
