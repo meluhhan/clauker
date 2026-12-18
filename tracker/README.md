@@ -61,7 +61,7 @@ Other programs may read these files. They must only read them, never change them
 - **Duplicates:** the same reading can be stored twice. Count each `dedupe_key` once.
 - **Adding up metrics:** when `temporality` is `delta` (what Claude Code sends), each `value` is the amount since the last reading, so add them up.
 - **Cost and tokens are in both metrics and events.** Use one, never the sum. The CSV and dashboard take cost from the `claude_code.cost.usage` metric, because a request's event can be lost when a short desktop-app run ends before its last log batch is sent (about 0.2–0.5% of cost); days without the metric fall back to the `api_request` events. Request and token counts come from the events. `report.sh` still uses the events and shows the metric beside them as a check.
-- **Keep time:** the tracker never deletes these files.
+- **Keep time:** files older than 92 days (by their UTC day) are deleted, checked at start and every 6 hours, so the 90 IST days the CSV shows are always complete. An uploader must send a day before then. `-keep-days 0` keeps everything. Fixtures in `-capture-dir` are never deleted.
 
 **Reading the CSV:**
 - It's rewritten every 15 minutes and past days can change, so replace a day, don't add to it. Days older than 90 days drop out.
@@ -147,7 +147,7 @@ gofmt -l . && go vet ./... && staticcheck ./... && go test -race -cover ./...
 go build -o claudetrack . && CLAUDETRACK_TOKEN=dev ./claudetrack -addr 127.0.0.1:8080 -capture-dir fixtures
 ```
 
-Flags: `-addr` (default `127.0.0.1:4318`), `-data-dir`, `-token-file`, `-log-file` and `-log-max-mb` (default 10), `-capture-dir` (keeps raw requests as fixtures), `-max-body-bytes`, `-min-free-mb`, `-v`. Environment: `CLAUDETRACK_TOKEN`, `CLAUDETRACK_ALERT_WEBHOOK`.
+Flags: `-addr` (default `127.0.0.1:4318`), `-data-dir`, `-token-file`, `-log-file` and `-log-max-mb` (default 10), `-capture-dir` (keeps raw requests as fixtures), `-max-body-bytes`, `-min-free-mb`, `-keep-days` (default 92, 0 keeps everything), `-v`. Environment: `CLAUDETRACK_TOKEN`, `CLAUDETRACK_ALERT_WEBHOOK`.
 
 `data/` and `fixtures/` hold real work emails. They're git-ignored: never commit or share them.
 

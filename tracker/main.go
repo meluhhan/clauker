@@ -42,6 +42,8 @@ const (
 	shutdownTimeout = 10 * time.Second
 	// dashboardEvery is how often the optional dashboard is rebuilt.
 	dashboardEvery = 15 * time.Minute
+	// pruneEvery is how often stored files past -keep-days are deleted.
+	pruneEvery = 6 * time.Hour
 )
 
 func main() {
@@ -59,12 +61,14 @@ type config struct {
 	minFreeMB    uint64
 	// dashboardDir, when set, gets a personal CSV and HTML dashboard.
 	dashboardDir string
-	verbose      bool
-	tokenFile    string
-	logFile      string
-	logMaxMB     int64
-	token        string
-	webhook      string
+	// keepDays is how many UTC days of stored rows to keep; 0 keeps all.
+	keepDays  int
+	verbose   bool
+	tokenFile string
+	logFile   string
+	logMaxMB  int64
+	token     string
+	webhook   string
 }
 
 func parseConfig(args []string, getenv func(string) string) (config, error) {
@@ -79,9 +83,13 @@ func parseConfig(args []string, getenv func(string) string) (config, error) {
 	flags.StringVar(&cfg.logFile, "log-file", "", "write logs here instead of stderr, rotated by size")
 	flags.Int64Var(&cfg.logMaxMB, "log-max-mb", 10, "rotate -log-file at this size in MiB (one old file is kept)")
 	flags.StringVar(&cfg.dashboardDir, "dashboard-dir", "", "if set, write a personal usage CSV and index.html here every 15 minutes (pilot aid)")
+	flags.IntVar(&cfg.keepDays, "keep-days", 92, "delete stored rows older than this many days (0 keeps everything); 92 covers the dashboard's 90 IST days")
 	flags.StringVar(&cfg.tokenFile, "token-file", "", "file holding the bearer token (mode 0600); used when $"+tokenEnv+" is unset")
 	if err := flags.Parse(args); err != nil {
 		return config{}, err
+	}
+	if cfg.keepDays < 0 {
+		return config{}, fmt.Errorf("-keep-days must be 0 or more, got %d", cfg.keepDays)
 	}
 	if cfg.logMaxMB <= 0 {
 		return config{}, fmt.Errorf("-log-max-mb must be positive, got %d", cfg.logMaxMB)
@@ -126,6 +134,34 @@ func readTokenFile(path string) (string, error) {
 		return "", fmt.Errorf("token file %s is empty", path)
 	}
 	return token, nil
+}
+
+// pruneLoop deletes stored files older than keepDays at start and then
+// every pruneEvery, until ctx ends. A failure is logged and retried later.
+func pruneLoop(ctx context.Context, logger *slog.Logger, s *store.Store, keepDays int) {
+	if keepDays <= 0 {
+		return
+	}
+	prune := func() {
+		n, err := s.Prune(time.Now(), keepDays)
+		if err != nil {
+			logger.Warn("old rows not fully deleted", "err", err)
+		}
+		if n > 0 {
+			logger.Info("deleted old row files", "files", n, "keep_days", keepDays)
+		}
+	}
+	prune()
+	t := time.NewTicker(pruneEvery)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			prune()
+		}
+	}
 }
 
 // isLoopback reports whether addr only accepts connections from this machine.
@@ -210,6 +246,7 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 	go func() { serveErr <- srv.ListenAndServe() }()
 	logger.Info("listening", "addr", cfg.addr, "data_dir", cfg.dataDir, "capture_dir", cfg.captureDir,
 		"alert_webhook", cfg.webhook != "", "dashboard_dir", cfg.dashboardDir)
+	go pruneLoop(ctx, logger, rowStore, cfg.keepDays)
 	if cfg.dashboardDir != "" {
 		go dashboard.Run(ctx, logger, cfg.dataDir, cfg.dashboardDir, dashboardEvery)
 	}

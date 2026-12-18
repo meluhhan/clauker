@@ -3,7 +3,7 @@
 //
 // Layout: <dir>/<table>/<YYYY-MM-DD>.ndjson, one file per table per UTC day
 // of receipt. Files are append-only; nothing is ever rewritten except to cut
-// off a half-written last line after a crash.
+// off a half-written last line after a crash. Prune deletes whole old files.
 package store
 
 import (

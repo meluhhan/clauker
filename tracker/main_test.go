@@ -107,3 +107,17 @@ func TestParseConfigRejectsBadLogLimit(t *testing.T) {
 		t.Error("parseConfig accepted -log-max-mb 0")
 	}
 }
+
+func TestParseConfigKeepDays(t *testing.T) {
+	getenv := func(string) string { return "" }
+	cfg, err := parseConfig(nil, getenv)
+	if err != nil || cfg.keepDays != 92 {
+		t.Fatalf("default keep-days = %d, %v; want 92", cfg.keepDays, err)
+	}
+	if cfg, err := parseConfig([]string{"-keep-days", "0"}, getenv); err != nil || cfg.keepDays != 0 {
+		t.Fatalf("-keep-days 0 = %d, %v", cfg.keepDays, err)
+	}
+	if _, err := parseConfig([]string{"-keep-days", "-1"}, getenv); err == nil {
+		t.Fatal("-keep-days -1 should be refused")
+	}
+}
